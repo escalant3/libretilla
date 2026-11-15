@@ -902,10 +902,53 @@ def f19_notes(out: Path):
     pkg.write(out / "19-notes.docx", document("".join(body)))
 
 
+def floating_image(rid: str, pid: int, name: str, w_px: int, h_px: int, horizontal: str, wrap: str) -> str:
+    """A picture anchored to its paragraph (`wp:anchor`), as Word writes one: `horizontal` is the `wp:positionH`
+    content, `wrap` the wrapping element."""
+    emu = 9525
+    cx, cy = w_px * emu, h_px * emu
+    return (f'<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" '
+            f'relativeHeight="{251658240 + pid}" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">'
+            '<wp:simplePos x="0" y="0"/>'
+            f'<wp:positionH relativeFrom="column">{horizontal}</wp:positionH>'
+            '<wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV>'
+            f'<wp:extent cx="{cx}" cy="{cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>{wrap}'
+            f'<wp:docPr id="{pid}" name="{escape(name)}"/>'
+            '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+            '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            f'<pic:pic><pic:nvPicPr><pic:cNvPr id="{pid}" name="{escape(name)}"/><pic:cNvPicPr/></pic:nvPicPr>'
+            f'<pic:blipFill><a:blip r:embed="{rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+            f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
+            '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
+            "</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>")
+
+
+def f20_floating(out: Path):
+    """Floating pictures (backlog 11): one on the right with square wrapping, one 1 inch from the column's left edge
+    with tight wrapping, one with top-and-bottom wrapping, and one behind the text (shown inline)."""
+    pkg = Package("Floating pictures")
+    rid = pkg.media("image1.png", make_png(128, 96))
+    square = '<wp:wrapSquare wrapText="bothSides"/>'
+    tight = ('<wp:wrapTight wrapText="bothSides"><wp:wrapPolygon edited="0"><wp:start x="0" y="0"/>'
+             '<wp:lineTo x="0" y="21600"/><wp:lineTo x="21600" y="21600"/><wp:lineTo x="21600" y="0"/>'
+             '<wp:lineTo x="0" y="0"/></wp:wrapPolygon></wp:wrapTight>')
+    body = (p("Floating pictures", style="Heading1")
+            + p(floating_image(rid, 1, "Right", 128, 96, "<wp:align>right</wp:align>", square),
+                "Right. " + sentence(1, 120))
+            + p(floating_image(rid, 2, "Offset", 128, 96, "<wp:posOffset>914400</wp:posOffset>", tight),
+                "Offset. " + sentence(2, 120))
+            + p(floating_image(rid, 3, "Band", 128, 96, "<wp:align>center</wp:align>", "<wp:wrapTopAndBottom/>"),
+                "Band. " + sentence(3, 60))
+            + p(floating_image(rid, 4, "Behind", 128, 96, "<wp:align>left</wp:align>", "<wp:wrapNone/>")
+                .replace('behindDoc="0"', 'behindDoc="1"'), "Behind. " + sentence(4, 40))
+            + p("The end."))
+    pkg.write(out / "20-floating.docx", document(body))
+
+
 FIXTURES = [f01_plain, f02_headings, f03_lists, f04_tables, f05_images, f06_hyperlinks, f07_header_footer,
             f08_spanish, f09_large, f10_word_features, f13_page_break_before,
             f14_headers_footers, f15_sections, f16_section_headers, f17_table_styles,
-            f18_page_numbers, f19_notes]
+            f18_page_numbers, f19_notes, f20_floating]
 
 
 # New documents: A4 with Spanish-locale Word's margins (2.5 cm top/bottom, 3 cm sides), and Charter, a

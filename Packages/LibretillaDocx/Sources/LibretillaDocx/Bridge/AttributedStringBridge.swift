@@ -132,6 +132,7 @@ public struct AttributedStringBridge: Sendable {
                 case .object(let label):
                     attrs[.attachment] =
                         pictureAttachment(o) ?? Self.placeholderAttachment(label, font: attrs[.font] as? NSFont)
+                    if let floating = floatingPicture(o) { attrs.merge(floating) { _, new in new } }
                     append("\u{FFFC}", attrs)
                 }
             }

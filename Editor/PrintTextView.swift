@@ -49,6 +49,8 @@ final class PrintTextView: NSTextView {
     private var carriedNotes: [Int: [NSAttributedString]] = [:]
     private var continuedNotePages: Set<Int> = []
     private var textWidth: CGFloat = 0
+    let floatingPictures = FloatingPictureLayout()
+    private lazy var everyLineBottom: [CGFloat] = allLineBottoms()
 
     convenience init(text: NSAttributedString, width: CGFloat) {
         self.init(usingTextLayoutManager: true)
@@ -62,6 +64,8 @@ final class PrintTextView: NSTextView {
         textContainer?.lineFragmentPadding = 0
         textStorage?.setAttributedString(Self.printable(text))
         sizeToFit()
+        // Floating pictures beside their paragraphs (backlog 11): text makes room for them, then the view's height.
+        if floatingPictures.update(self) { sizeToFit() }
         // Drawing headers and footers changes the frame for a moment; the text must not reflow.
         textContainer?.widthTracksTextView = false
         breakLineBottoms = pageBreakOffsets().compactMap(lineBottom(containing:)).sorted()
@@ -137,6 +141,13 @@ final class PrintTextView: NSTextView {
                 return middle >= rect.minY && middle < rect.maxY
             }
             return true
+        }
+        // Each floating picture on the page its top is on (pages end above one that wouldn't fit).
+        for picture in floatingPictures.placed {
+            let frame = picture.frame.offsetBy(dx: origin.x, dy: origin.y)
+            guard frame.minY >= rect.minY - 0.5, frame.minY < rect.maxY else { continue }
+            picture.box.image.draw(
+                in: frame, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
     }
 
@@ -313,6 +324,14 @@ final class PrintTextView: NSTextView {
         let afterBreak = breakLineBottoms.first { $0 > oldTop + 0.5 && $0 < limit }
         let beforeParagraph = breakBeforeLines.first { $0.previousBottom > oldTop + 0.5 && $0.top < limit }?.top
         if let bottom = [afterBreak, beforeParagraph].compactMap({ $0 }).min() { newBottom.pointee = bottom }
+        // A floating picture that would run past the page's end starts the next page, with the lines beside it.
+        let origin = textContainerOrigin
+        if let top = floatingPictures.placed.map({ $0.frame.offsetBy(dx: origin.x, dy: origin.y) })
+            .filter({ $0.minY > oldTop + 0.5 && $0.minY < newBottom.pointee && $0.maxY > newBottom.pointee + 0.5 })
+            .map(\.minY).min()
+        {
+            newBottom.pointee = everyLineBottom.last { $0 <= top + 0.5 && $0 > oldTop + 0.5 } ?? top
+        }
         guard !footnoteLines.isEmpty else { return }
         // Room for the footnotes of the lines on the page: end the page a line earlier until they fit.
         func notes(_ bottom: CGFloat) -> [NSAttributedString] {

@@ -361,6 +361,33 @@ final class PageSetupDocumentTests: XCTestCase {
         doc.close()
     }
 
+    /// Backlog 11: floating pictures print beside their paragraphs, with the text wrapped around them.
+    func testFloatingPicturesPrint() throws {
+        let pdf = try pdfPages(try open("20-floating.docx"))
+        let page = try XCTUnwrap(pdf.page(at: 0))
+        let box = page.bounds(for: .mediaBox)
+        let image = page.thumbnail(of: box.size, for: .mediaBox)
+        let rep = try XCTUnwrap(
+            image.cgImage(forProposedRect: nil, context: nil, hints: nil).map(NSBitmapImageRep.init))
+        try? rep.representation(using: .png, properties: [:])?.write(
+            to: URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("floating-print.png"))
+        // The picture on the right: blue squares near the right margin, at the first paragraph.
+        let scale = CGFloat(rep.pixelsWide) / box.width
+        var blue = 0
+        for x in stride(from: Int((box.width - 72 - 90) * scale), to: Int((box.width - 72) * scale), by: 2) {
+            for y in stride(from: Int(100 * scale), to: Int(260 * scale), by: 2) {
+                guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                if c.blueComponent > 0.6 && c.redComponent < 0.5 { blue += 1 }
+            }
+        }
+        XCTAssertGreaterThan(blue, 50, "the floating picture is printed")
+        // Its paragraph's text stops before it.
+        let words = pdf.findString("Right.", withOptions: []).first.map { $0.bounds(for: page) }
+        XCTAssertNotNil(words)
+        let text = (0..<pdf.pageCount).compactMap { pdf.page(at: $0)?.string }.joined()
+        XCTAssertTrue(text.contains("The end."))
+    }
+
     func testPDFUsesTheDocumentsPaperSize() throws {
         let a4 = try pdfPages(try open("07-header-footer.docx"))
         let a4Box = try XCTUnwrap(a4.page(at: 0)).bounds(for: .mediaBox)

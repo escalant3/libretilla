@@ -151,6 +151,17 @@ extension EditorViewController {
 
     /// Where the picture at `index` is drawn, in the text view's coordinates.
     func pictureFrame(at index: Int) -> CGRect? {
+        // A floating picture is drawn beside its paragraph, not at its anchor (backlog 11).
+        if textView.textStorage.map({
+            index < $0.length && $0.attribute(.libretillaFloating, at: index, effectiveRange: nil) != nil
+        })
+            == true
+        {
+            textView.layOutFloatingPictures()
+            let origin = textView.textContainerOrigin
+            return textView.floatingPictures.placed.first { $0.location == index }?.frame.offsetBy(
+                dx: origin.x, dy: origin.y)
+        }
         guard let layout = textView.textLayoutManager, let content = layout.textContentManager,
             let location = content.location(content.documentRange.location, offsetBy: index),
             let range = NSTextRange(

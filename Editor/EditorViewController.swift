@@ -371,6 +371,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, @preconc
     ) {
         guard editedRange.location != NSNotFound else { return }
         if editedMask.contains(.editedCharacters) { documentFinder.invalidate() }
+        // A picture's new size or place, or text moving an anchor.
+        textView.scheduleFloatingLayout()
         // Restyling (Undo of a style change, Update Style) changes headings too.
         scheduleOutlineUpdate()
         if pageIsDark, let layout = textView.textLayoutManager, let content = layout.textContentManager,

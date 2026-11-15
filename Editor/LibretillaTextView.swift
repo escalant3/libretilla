@@ -93,7 +93,48 @@ final class LibretillaTextView: NSTextView {
         super.accessibilityCustomRotors() + [NSAccessibilityCustomRotor(rotorType: .heading, itemSearchDelegate: self)]
     }
 
+    // MARK: Floating pictures (backlog 11)
+
+    /// The floating pictures beside their paragraphs, and the room text keeps clear of them.
+    let floatingPictures = FloatingPictureLayout()
+    private var floatingLayoutScheduled = false
+
+    /// Places the floating pictures again soon (after an edit or a width change), once per run of the run loop.
+    func scheduleFloatingLayout() {
+        guard !floatingLayoutScheduled else { return }
+        floatingLayoutScheduled = true
+        DispatchQueue.main.async { [weak self] in self?.layOutFloatingPictures() }
+    }
+
+    func layOutFloatingPictures() {
+        floatingLayoutScheduled = false
+        guard floatingPictures.update(self) else { return }
+        // The text already on screen was laid out without the new exclusions.
+        textLayoutManager?.textViewportLayoutController.layoutViewport()
+        needsDisplay = true
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        let widthChanged = newSize.width != frame.width
+        super.setFrameSize(newSize)
+        if widthChanged { scheduleFloatingLayout() }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        floatingPictures.draw(in: dirtyRect, origin: textContainerOrigin)
+    }
+
     override func mouseDown(with event: NSEvent) {
+        // A click on a floating picture selects it (its anchor), as a click on an inline one does.
+        if event.clickCount == 1,
+            let picture = floatingPictures.picture(
+                at: convert(event.locationInWindow, from: nil), origin: textContainerOrigin)
+        {
+            window?.makeFirstResponder(self)
+            setSelectedRange(NSRange(location: picture.location, length: 1))
+            return
+        }
         if event.clickCount == 1, !event.modifierFlags.contains(.shift),
             structureDelegate?.textView(self, clickedAt: convert(event.locationInWindow, from: nil)) == true
         {

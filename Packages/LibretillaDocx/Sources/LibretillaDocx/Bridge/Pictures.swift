@@ -13,6 +13,30 @@ extension AttributedStringBridge {
         return Self.pictureAttachment(image, format: ref.format)
     }
 
+    /// A floating picture Libretilla places (backlog 11): its anchor takes no room on the line (an empty attachment)
+    /// and carries the picture (`.libretillaFloating`), which the text view draws beside its paragraph.
+    func floatingPicture(_ inline: OpaqueInline) -> [NSAttributedString.Key: Any]? {
+        guard let ref = inline.image, let placement = ref.placement, let data = images[ref.relationshipId],
+            let image = NSImage(data: data)
+        else { return nil }
+        return Self.floatingAttributes(image, format: ref.format, placement: placement)
+    }
+
+    static func floatingAttributes(_ source: NSImage, format: PictureFormat, placement: FloatingPlacement)
+        -> [NSAttributedString.Key: Any]
+    {
+        let identity = format.rotation == 0 && !format.isAdjusted
+        let picture = identity ? source : rendered(source, format: format)
+        let anchor = NSTextAttachment()
+        anchor.image = NSImage(size: NSSize(width: 1, height: 1))
+        anchor.bounds = .zero
+        return [
+            .attachment: anchor,
+            .libretillaFloating: FloatingPictureBox(
+                image: picture, size: identity ? format.size : format.boundingSize, placement: placement),
+        ]
+    }
+
     /// An attachment showing `source` as `format` says.
     static func pictureAttachment(_ source: NSImage, format: PictureFormat) -> NSTextAttachment {
         let attachment = NSTextAttachment()
@@ -101,6 +125,11 @@ extension AttributedStringBridge {
     /// or nil if its drawing can't take the format.
     public func attributes(for picture: EditablePicture, format: PictureFormat) -> [NSAttributedString.Key: Any]? {
         guard let inline = picture.inline.formattingPicture(format) else { return nil }
+        if let placement = inline.image?.placement {
+            var attrs = Self.floatingAttributes(picture.source, format: format, placement: placement)
+            attrs[.libretillaOpaque] = OpaqueInlineBox(inline)
+            return attrs
+        }
         return [
             .attachment: Self.pictureAttachment(picture.source, format: format),
             .libretillaOpaque: OpaqueInlineBox(inline),

@@ -227,4 +227,44 @@ final class PictureCommandTests: XCTestCase {
         tv.setSelectedRange(NSRange(location: 0, length: 1))
         XCTAssertTrue(editor.validateMenuItem(item))
     }
+
+    // MARK: Floating pictures (backlog 11)
+
+    func openFloating() throws -> EditorViewController {
+        doc.close()
+        let url = scratch.appendingPathComponent("20-floating.docx")
+        try FileManager.default.copyItem(at: Self.fixtures.appendingPathComponent("20-floating.docx"), to: url)
+        doc = try LibretillaDocument(contentsOf: url, ofType: LibretillaDocument.docxType)
+        doc.makeWindowControllers()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        return try XCTUnwrap(doc.editor)
+    }
+
+    func testFloatingPicturesSitBesideTheirParagraphs() throws {
+        let editor = try openFloating()
+        let placed = tv.floatingPictures.placed
+        XCTAssertEqual(placed.count, 3, "square, tight and top-and-bottom; the one behind the text is inline")
+        let origin = tv.textContainerOrigin
+        let right = try XCTUnwrap(placed.first).frame.offsetBy(dx: origin.x, dy: origin.y)
+        XCTAssertEqual(right.maxX, tv.bounds.width, accuracy: 1, "against the right edge of the column")
+        XCTAssertEqual(editor.pictureFrame(at: placed[0].location), right, "handles go on the picture")
+        // Drawn by the text view.
+        let rep = try XCTUnwrap(tv.bitmapImageRepForCachingDisplay(in: tv.bounds))
+        tv.cacheDisplay(in: tv.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(
+            to: URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("floating.png"))
+        let scale = CGFloat(rep.pixelsWide) / tv.bounds.width
+        let blue = try XCTUnwrap(rep.colorAt(x: Int((right.minX + 4) * scale), y: Int((right.minY + 4) * scale)))
+        XCTAssertGreaterThan(blue.alphaComponent, 0.5, "the picture is drawn: \(blue)")
+        // Typing above moves it with its paragraph.
+        tv.setSelectedRange(NSRange(location: 0, length: 0))
+        tv.insertText("A new first line.\n", replacementRange: tv.selectedRange())
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        let moved = try XCTUnwrap(tv.floatingPictures.placed.first).frame.offsetBy(dx: origin.x, dy: origin.y)
+        XCTAssertGreaterThan(moved.minY, right.minY + 5)
+        // Saving leaves the drawings as they were.
+        let xml = String(decoding: try XCTUnwrap(try saved().1["word/document.xml"]), as: UTF8.self)
+        XCTAssertTrue(xml.contains("<wp:align>right</wp:align>"))
+        XCTAssertEqual(xml.components(separatedBy: "<wp:anchor ").count, 5)
+    }
 }

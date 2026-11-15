@@ -42,7 +42,12 @@ tracked there, not here. Numbers are stable references; don't renumber when item
 
 ## Pictures
 
-- [ ] 11. Floating pictures (`wp:anchor`) show inline, with no text wrapping.
+- [ ] 11. Floating pictures (`wp:anchor`) show inline, with no text wrapping. *Partly done: pictures placed from
+      their paragraph (or line) and the column (or margins), with square, tight, through or top-and-bottom
+      wrapping, sit where Word puts them, on screen and in print, with the text wrapped around their rectangle (a
+      side narrower than an inch stays empty); a page ends above one that wouldn't fit. Display only: the XML is
+      untouched. Pictures behind or in front of the text, or placed from the page, still show inline; a floating
+      picture can be selected and formatted but not dragged elsewhere. Handles on one not tried with a real mouse.*
 - [x] 12. Pictures are formatted from a sheet, with no drag handles. *Done: a selected picture shows eight
       handles (corners scale it, edges stretch it; a rotated picture has corners only), previewed while dragging
       and applied as one Format Picture step. Unit-tested; not yet tried with a real mouse.*

@@ -22,6 +22,8 @@ extension NSAttributedString.Key {
     /// `HyperlinkBox` on the text of a link Libretilla models (a `w:hyperlink` of plain runs). Characters with
     /// the same box are saved as one `w:hyperlink`. `.link` carries its URL for display and clicking.
     public static let libretillaHyperlink = NSAttributedString.Key("libretilla.hyperlink")
+    /// `FloatingPictureBox` on the anchor of a floating picture Libretilla places (backlog 11).
+    public static let libretillaFloating = NSAttributedString.Key("libretilla.floating")
     /// `ContentControlBox` on the text of a text content control (backlog 22). Characters with the same box are
     /// saved as one `w:sdt`.
     public static let libretillaContentControl = NSAttributedString.Key("libretilla.contentControl")
@@ -36,7 +38,7 @@ extension NSAttributedString.Key {
     /// Attributes that must not be inherited by newly typed text (`NSTextView.typingAttributes`).
     public static let libretillaNonInheritable: [NSAttributedString.Key] = [
         .libretillaOpaque, .libretillaMarkers, .libretillaBlock, .libretillaPageBreak, .libretillaHyperlink,
-        .libretillaContentControl, .libretillaPageBreakBefore, .attachment, .link,
+        .libretillaContentControl, .libretillaFloating, .libretillaPageBreakBefore, .attachment, .link,
     ]
 }
 
@@ -122,6 +124,18 @@ public final class HyperlinkBox: NSObject, @unchecked Sendable {
     public init(_ link: Hyperlink, url: URL?) {
         self.link = link
         self.url = url
+    }
+}
+
+public final class FloatingPictureBox: NSObject, @unchecked Sendable {
+    public let image: NSImage
+    /// Its size on the page, in points.
+    public let size: CGSize
+    public let placement: FloatingPlacement
+    init(image: NSImage, size: CGSize, placement: FloatingPlacement) {
+        self.image = image
+        self.size = size
+        self.placement = placement
     }
 }
 

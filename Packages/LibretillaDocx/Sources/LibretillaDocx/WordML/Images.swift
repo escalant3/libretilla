@@ -1,12 +1,15 @@
-import Foundation
+import AppKit
 
 /// The picture in a DrawingML drawing (`wp:inline` or `wp:anchor` with one `a:blip r:embed`).
 public struct ImageReference: Sendable, Equatable {
     public var relationshipId: String
     /// Displayed size in points, from `wp:extent` (EMU; 12700 per point).
     public var size: CGSize
-    /// The drawing floats (`wp:anchor`); Libretilla shows it inline where it's anchored.
+    /// The drawing floats (`wp:anchor`). Libretilla places it beside its paragraph when it can (`placement`),
+    /// else shows it inline where it's anchored.
     public var isFloating: Bool
+    /// Where a floating picture goes and how text wraps around it, when Libretilla can place it (backlog 11).
+    public var placement: FloatingPlacement?
     /// Its rotation, brightness, contrast and opacity (and `size` again).
     public var format: PictureFormat
 
@@ -27,6 +30,109 @@ public struct ImageReference: Sendable, Equatable {
         size = CGSize(width: CGFloat(cx) / Self.emuPerPoint, height: CGFloat(cy) / Self.emuPerPoint)
         isFloating = frame.name == "wp:anchor"
         format = PictureFormat(frame: frame, size: size)
+        placement = isFloating ? FloatingPlacement(anchor: frame) : nil
+    }
+}
+
+/// Where a floating picture (`wp:anchor`, ECMA-376 Part 1, §20.4.2.3) goes, for the cases Libretilla lays out: placed
+/// from its paragraph (or line) vertically and from the column (or margins) horizontally, with text wrapping on
+/// its sides (square, tight, through) or above and below it. Pictures behind or in front of the text, or placed
+/// from the page, stay inline.
+public struct FloatingPlacement: Sendable, Equatable {
+    public enum Horizontal: Sendable, Equatable {
+        case left, center, right
+        /// From the column's left edge, in points.
+        case offset(CGFloat)
+    }
+    public enum Wrap: Sendable, Equatable {
+        /// Text on its sides: `both`, or only `left` or `right` of it, or on the `largest` side.
+        case sides(String)
+        /// Text above and below only.
+        case topAndBottom
+    }
+    public var horizontal: Horizontal
+    /// Below the top of its paragraph (or of its line, `fromLine`), in points.
+    public var vertical: CGFloat
+    public var fromLine: Bool
+    public var wrap: Wrap
+    /// Room kept clear around it (`distT`, `distB`, `distL`, `distR`), in points.
+    public var distance: NSEdgeInsets
+
+    public static func == (a: Self, b: Self) -> Bool {
+        a.horizontal == b.horizontal && a.vertical == b.vertical && a.fromLine == b.fromLine && a.wrap == b.wrap
+            && a.distance.top == b.distance.top && a.distance.left == b.distance.left
+            && a.distance.bottom == b.distance.bottom && a.distance.right == b.distance.right
+    }
+
+    init?(anchor e: RawXML.Element) {
+        func points(_ v: String?) -> CGFloat? {
+            v.flatMap(Double.init).map { CGFloat($0) / ImageReference.emuPerPoint }
+        }
+        guard e.attribute("behindDoc") != "1", e.attribute("simplePos") != "1",
+            let h = e.firstChild(named: "wp:positionH"), let v = e.firstChild(named: "wp:positionV"),
+            ["column", "margin"].contains(h.attribute("relativeFrom") ?? ""),
+            ["paragraph", "line"].contains(v.attribute("relativeFrom") ?? "")
+        else { return nil }
+        switch h.firstChild(named: "wp:align")?.text {
+        case "left": horizontal = .left
+        case "center": horizontal = .center
+        case "right": horizontal = .right
+        case nil:
+            guard let offset = points(h.firstChild(named: "wp:posOffset")?.text) else { return nil }
+            horizontal = .offset(offset)
+        default: return nil
+        }
+        // Placed by alignment from a paragraph is rare (Word writes an offset): read as its top.
+        vertical = points(v.firstChild(named: "wp:posOffset")?.text) ?? 0
+        fromLine = v.attribute("relativeFrom") == "line"
+        if let w = e.firstChild(named: "wp:wrapSquare") ?? e.firstChild(named: "wp:wrapTight")
+            ?? e.firstChild(named: "wp:wrapThrough")
+        {
+            let side = w.attribute("wrapText") ?? "bothSides"
+            wrap = .sides(side == "bothSides" ? "both" : side)
+        } else if e.firstChild(named: "wp:wrapTopAndBottom") != nil {
+            wrap = .topAndBottom
+        } else {
+            return nil
+        }
+        distance = NSEdgeInsets(
+            top: points(e.attribute("distT")) ?? 0, left: points(e.attribute("distL")) ?? 0,
+            bottom: points(e.attribute("distB")) ?? 0, right: points(e.attribute("distR")) ?? 0)
+    }
+
+    static let narrowestSide: CGFloat = 72
+
+    /// The picture's rectangle (`size`) in a column `width` wide, its top `top` (the paragraph's or line's), and
+    /// the rectangle text keeps out of.
+    public func frames(size: CGSize, top: CGFloat, columnWidth width: CGFloat) -> (picture: CGRect, exclusion: CGRect) {
+        let x: CGFloat =
+            switch horizontal {
+            case .left: 0
+            case .center: (width - size.width) / 2
+            case .right: width - size.width
+            case .offset(let o): o
+            }
+        let picture = CGRect(x: x, y: top + vertical, width: size.width, height: size.height)
+        var exclusion = CGRect(
+            x: picture.minX - distance.left, y: picture.minY - distance.top,
+            width: size.width + distance.left + distance.right, height: size.height + distance.top + distance.bottom)
+        switch wrap {
+        case .topAndBottom:
+            exclusion.origin.x = 0
+            exclusion.size.width = width
+        case .sides(let side):
+            let leftRoom = exclusion.minX
+            let rightRoom = width - exclusion.maxX
+            // Text only on one side: the other side is kept clear too.
+            let textSide = side == "largest" ? (leftRoom >= rightRoom ? "left" : "right") : side
+            // A side too narrow for a few words stays empty too, as in Word (TextKit would break words there).
+            if textSide == "left" || rightRoom < Self.narrowestSide { exclusion.size.width = width - exclusion.minX }
+            if textSide == "right" || leftRoom < Self.narrowestSide {
+                exclusion.size.width = exclusion.maxX
+                exclusion.origin.x = 0
+            }
+        }
+        return (picture, exclusion)
     }
 }
 
