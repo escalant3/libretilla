@@ -105,7 +105,8 @@ tracked there, not here. Numbers are stable references; don't renumber when item
       printing until the document is reopened. *Done: restyling a paragraph updates the mark.*
 - [x] 27. Placeholder chips print into PDFs as they look in the editor. *Done where Libretilla knows what Word
       prints: footnote and endnote references print their numbers (1, 2, … and i, ii, …), text boxes their text on a
-      line of its own, comments nothing, and block content controls their paragraphs. Equations, objects and symbols
+      line of its own, comments nothing, and block content controls their paragraphs. Symbols (`w:sym`) in the
+      Symbol font and common Wingdings show and print as their characters. Equations, objects and other symbols
       still print as chips. Footnote text is printed too (see 24).*
 - [x] 39. Print and PDF swapped the top and bottom margins: AppKit placed each page `bottomMargin` below the
       paper's top edge (any text view, macOS 26). Invisible with equal margins. *Done:

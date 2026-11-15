@@ -368,7 +368,8 @@ public struct OpaqueInline: Sendable {
         if !e.descendants(named: "w:footnoteReference").isEmpty { return "Footnote" }
         if !e.descendants(named: "w:endnoteReference").isEmpty { return "Endnote" }
         if !e.descendants(named: "w:commentReference").isEmpty { return "Comment" }
-        if !e.descendants(named: "w:sym").isEmpty { return "Symbol" }
+        // A symbol shows as its character where Libretilla knows its font's (backlog 27).
+        if e.descendants(named: "w:sym").contains(where: { Self.symbolText($0) == nil }) { return "Symbol" }
         if !e.descendants(named: "w:br").filter({ $0.attribute("w:type") == "page" }).isEmpty { return "Page break" }
         if !e.descendants(named: "w:br").filter({ $0.attribute("w:type") == "column" }).isEmpty {
             return "Column break"
@@ -383,6 +384,7 @@ public struct OpaqueInline: Sendable {
             switch e.name {
             case "w:t": out += e.text
             case "w:tab": out += "\t"
+            case "w:sym": out += symbolText(e) ?? ""
             case "w:del", "w:delText", "w:instrText", "mc:Fallback", "w:rPr", "w:pPr": return
             default: for c in e.childElements { walk(c) }
             }
@@ -390,6 +392,49 @@ public struct OpaqueInline: Sendable {
         walk(e)
         return out
     }
+}
+
+extension OpaqueInline {
+    /// The Unicode character a `w:sym` shows (`w:char` in `w:font`), or nil for a font Libretilla can't map.
+    /// Word writes the code in the private-use area (`F0xx`) or as the font's own code (`xx`).
+    static func symbolText(_ sym: RawXML.Element) -> String? {
+        guard let font = sym.attribute("w:font"), let hex = sym.attribute("w:char"),
+            var code = Int(hex, radix: 16)
+        else { return nil }
+        if code >= 0xF000 && code <= 0xF0FF { code -= 0xF000 }
+        let table: [Int: Character]
+        switch font.lowercased() {
+        case "symbol": table = symbolFont
+        case "wingdings": table = wingdings
+        default: return nil
+        }
+        return table[code].map(String.init)
+    }
+
+    /// Adobe's Symbol encoding (the Symbol font Word uses for Greek and maths).
+    static let symbolFont: [Int: Character] = {
+        var t: [Int: Character] = [:]
+        let rows: [(Int, String)] = [
+            (0x20, " !∀#∃%&∋()∗+,−./0123456789:;<=>?"),
+            (0x40, "≅ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖ[∴]⊥_"),
+            (0x60, "‾αβχδεφγηιϕκλμνοπθρστυϖωξψζ{|}∼"),
+            (0xA0, "€ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓°±″≥×∝∂•÷≠≡≈…⏐⎯↵"),
+            (0xC0, "ℵℑℜ℘⊗⊕∅∩∪⊃⊇⊄⊂⊆∈∉∠∇®©™∏√⋅¬∧∨⇔⇐⇑⇒⇓"),
+            (0xE0, "◊〈®©™∑⎛⎜⎝⎡⎢⎣⎧⎨⎩⎪"),
+            (0xF1, "〉∫⌠⎮⌡⎞⎟⎠⎤⎥⎦⎫⎬⎭"),
+        ]
+        for (start, chars) in rows {
+            for (i, c) in chars.enumerated() { t[start + i] = c }
+        }
+        return t
+    }()
+
+    /// The Wingdings characters documents use most (check boxes, bullets, arrows, faces).
+    static let wingdings: [Int: Character] = [
+        0x28: "☎", 0x2A: "✉", 0x45: "☜", 0x46: "☞", 0x4A: "☺", 0x4C: "☹", 0x6C: "●", 0x6E: "■", 0x6F: "□",
+        0x71: "❑", 0x75: "◆", 0x76: "❖", 0xA7: "▪", 0xA8: "◻", 0xAB: "★", 0xD8: "➢", 0xE8: "➔", 0xFB: "✗",
+        0xFC: "✓", 0xFD: "☒", 0xFE: "☑",
+    ]
 }
 
 /// Verbatim body-level content.

@@ -193,6 +193,23 @@ import Testing
         #expect(StyleSheet.outlineLevel(name: "heading") == nil)
     }
 
+    @Test func symbolsShowTheirCharacters() throws {
+        func sym(_ font: String, _ char: String) -> String {
+            "<w:r><w:sym w:font=\"\(font)\" w:char=\"\(char)\"/></w:r>"
+        }
+        let xml =
+            #"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>"#
+            + "<w:r><w:t>x</w:t></w:r>" + sym("Symbol", "F061") + sym("Symbol", "B3") + sym("Wingdings", "F0FC")
+            + sym("Webdings", "F061") + "</w:p></w:body></w:document>"
+        let body = try DocumentBody(data: Data(xml.utf8))
+        guard case .paragraph(let p) = body.blocks[0] else { Issue.record("no paragraph"); return }
+        let shown = p.inlines.compactMap { inline -> OpaqueInline.Display? in
+            if case .opaque(let o) = inline { o.display } else { nil }
+        }
+        #expect(shown == [.text("α"), .text("≥"), .text("✓"), .object(label: "Symbol")])
+        #expect(body.serialized() == Data(xml.utf8), "the XML is untouched")
+    }
+
     @Test func customNamedHeadingsFallBackToOutlineLevel() throws {
         // Pages names its first-level heading style "Heading" and marks it with w:outlineLvl 0 (backlog 42).
         let (doc, _, _) = try load("12-pages.docx")
