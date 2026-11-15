@@ -103,7 +103,10 @@ extension AttributedStringBridge {
                     in: NSRange(location: 0, length: text.length)) as? ContentControlBox
             return box != nil && NSMaxRange(selection) <= NSMaxRange(range) ? box : nil
         }
-        guard selection.location > 0, selection.location <= text.length else { return nil }
+        guard selection.location > 0, selection.location <= text.length,
+            // A line or paragraph break (Return at the control's end) isn't the control's: text after it isn't either.
+            ![0x0A, 0x2028, 0x2029].contains((text.string as NSString).character(at: selection.location - 1))
+        else { return nil }
         return text.attribute(.libretillaContentControl, at: selection.location - 1, effectiveRange: nil)
             as? ContentControlBox
     }

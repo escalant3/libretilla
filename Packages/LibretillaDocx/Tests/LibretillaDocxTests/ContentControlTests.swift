@@ -107,4 +107,20 @@ import Testing
         #expect(xml.contains("<w:t>left</w:t></w:r></w:sdtContent></w:sdt>"))
         #expect(xml.contains("right"))
     }
+
+    /// The paragraph mark after a control isn't the control's: typing on the next line doesn't go into it.
+    @Test func theParagraphMarkIsNotTheControls() throws {
+        let original = try body(Self.placeholder)
+        let text = AttributedStringBridge(styles: StyleSheet()).attributedString(for: original)
+        let end = (text.string as NSString).range(of: "\n").location
+        #expect(text.attribute(.libretillaContentControl, at: end, effectiveRange: nil) == nil)
+        #expect(
+            AttributedStringBridge.contentControl(forTypingAt: NSRange(location: end + 1, length: 0), in: text) == nil)
+        // Return at the control's end: the new paragraph mark may carry the control, the next line still isn't it.
+        let typed = NSMutableAttributedString(attributedString: text)
+        typed.insert(
+            NSAttributedString(string: "\n", attributes: typed.attributes(at: end - 1, effectiveRange: nil)), at: end)
+        #expect(
+            AttributedStringBridge.contentControl(forTypingAt: NSRange(location: end + 1, length: 0), in: typed) == nil)
+    }
 }

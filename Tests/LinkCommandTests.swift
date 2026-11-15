@@ -148,11 +148,16 @@ final class LinkCommandTests: XCTestCase {
         tv.setSelectedRange(try range(of: "Enter a name."))
         tv.insertText("Ada", replacementRange: tv.selectedRange())
         tv.insertText(" Lovelace", replacementRange: tv.selectedRange())
+        // Return at the control's end and typing on: the new line isn't the control's.
+        tv.insertNewline(nil)
+        tv.insertText("Next", replacementRange: tv.selectedRange())
         let saved = String(decoding: try XCTUnwrap(try saved().0.package["word/document.xml"]), as: UTF8.self)
         XCTAssertTrue(
             saved.contains(
                 #"<w:sdt><w:sdtPr><w:id w:val="42"/><w:text/></w:sdtPr><w:sdtContent><w:r><w:t>Ada Lovelace</w:t>"#
-                    + "</w:r></w:sdtContent></w:sdt><w:r><w:t>!</w:t>"), saved)
+                    + "</w:r></w:sdtContent></w:sdt></w:p>"), saved)
+        XCTAssertTrue(saved.contains("<w:t>Next!</w:t>"), "the rest of the line, after the control")
+        XCTAssertEqual(saved.components(separatedBy: "<w:sdt>").count, 2, "one control")
     }
 
     // MARK: Pasting into another document (backlog 23)

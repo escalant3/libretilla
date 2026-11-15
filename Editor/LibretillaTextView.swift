@@ -163,6 +163,11 @@ final class LibretillaTextView: NSTextView {
     }
 
     override func insertNewline(_ sender: Any?) {
+        // The new line isn't in the content control the caret was at the end of (typing attributes outlive the
+        // insertion).
+        defer {
+            typingAttributes[.libretillaContentControl] = nil
+        }
         if structureDelegate?.textViewHandleNewline(self) == true { return }
         super.insertNewline(sender)
         structureDelegate?.textViewDidInsertNewline(self)

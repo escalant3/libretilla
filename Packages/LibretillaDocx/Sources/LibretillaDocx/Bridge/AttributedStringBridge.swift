@@ -387,9 +387,10 @@ public struct AttributedStringBridge: Sendable {
                 run = Run(text: plain, properties: props, propertiesXML: props.xml())
             }
             if let box = attrs[.libretillaContentControl] as? ContentControlBox,
-                // Text of a control split by other text: only its first part stays the control (one w:id).
+                // Text of a control split by other text, or by a paragraph break: only its first part stays the
+                // control (one w:id).
                 Self.continues(box, inlines: inlines, boxes: controlBoxes)
-                    || !controlBoxes.contains(where: { $0 === box })
+                    || !emitted.contains(ObjectIdentifier(box))
             {
                 // Consecutive text of one control is one w:sdt, as for links.
                 if Self.continues(box, inlines: inlines, boxes: controlBoxes),
@@ -405,6 +406,7 @@ public struct AttributedStringBridge: Sendable {
                     control.runs = [run]
                     inlines.append(.contentControl(control))
                     controlBoxes.append(box)
+                    emitted.insert(ObjectIdentifier(box))
                 }
             } else if let box = attrs[.libretillaHyperlink] as? HyperlinkBox {
                 // Consecutive text of one link is one w:hyperlink; its runs are compared on the way out.
