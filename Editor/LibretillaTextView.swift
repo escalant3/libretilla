@@ -124,6 +124,14 @@ final class LibretillaTextView: NSTextView {
         super.insertBacktab(sender)
     }
 
+    /// Tables follow "Check Spelling While Typing" (backlog 16): their rows underline misspelled words.
+    override var isContinuousSpellCheckingEnabled: Bool {
+        didSet {
+            AttributedStringBridge.checksSpellingInTables = isContinuousSpellCheckingEnabled
+            needsDisplay = true
+        }
+    }
+
     // MARK: Find (backlog 16)
 
     /// The find bar's client, which searches table cells too.

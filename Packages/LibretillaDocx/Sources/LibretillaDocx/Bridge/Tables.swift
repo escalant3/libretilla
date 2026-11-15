@@ -380,6 +380,62 @@ extension AttributedStringBridge {
         }.joined(separator: ", ")
     }
 
+    /// Whether rows show misspelled words in their cells, as the text view does with "Check Spelling While Typing"
+    /// (backlog 16). Set by the editor.
+    @MainActor public static var checksSpellingInTables = false
+    private static let spellingTag = NSSpellChecker.uniqueSpellDocumentTag()
+    nonisolated(unsafe) private static let misspellingCache = NSCache<NSString, NSArray>()
+
+    /// The misspelled words of `string` (the system spell checker, language detected).
+    static func misspelledRanges(_ string: String) -> [NSRange] {
+        if let cached = misspellingCache.object(forKey: string as NSString) as? [NSValue] {
+            return cached.map(\.rangeValue)
+        }
+        let results = NSSpellChecker.shared.check(
+            string, range: NSRange(location: 0, length: (string as NSString).length),
+            types: NSTextCheckingResult.CheckingType.spelling.rawValue, options: nil,
+            inSpellDocumentWithTag: spellingTag,
+            orthography: nil, wordCount: nil)
+        let ranges = results.filter { $0.resultType == .spelling }.map(\.range)
+        misspellingCache.setObject(ranges.map { NSValue(range: $0) } as NSArray, forKey: string as NSString)
+        return ranges
+    }
+
+    /// Draws the system's red dotted underline under the misspelled words of a cell's text drawn at `origin`
+    /// (on screen only: never printed).
+    static func underlineMisspellings(in text: NSAttributedString, at origin: CGPoint, width: CGFloat, clip: CGRect) {
+        guard Thread.isMainThread, NSGraphicsContext.current?.isDrawingToScreen == true else { return }
+        let checks = MainActor.assumeIsolated { checksSpellingInTables }
+        guard checks else { return }
+        let ranges = misspelledRanges(text.string)
+        guard !ranges.isEmpty else { return }
+        let storage = NSTextStorage(attributedString: text)
+        let layout = NSLayoutManager()
+        layout.usesFontLeading = true
+        let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        clip.insetBy(dx: 0, dy: -2).clip()
+        NSColor.systemRed.setStroke()
+        for range in ranges {
+            let glyphs = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            layout.enumerateEnclosingRects(
+                forGlyphRange: glyphs, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: container
+            ) { rect, _ in
+                let y = origin.y + rect.maxY - 1
+                let path = NSBezierPath()
+                path.move(to: CGPoint(x: origin.x + rect.minX, y: y))
+                path.line(to: CGPoint(x: origin.x + rect.maxX, y: y))
+                path.lineWidth = 1.5
+                path.setLineDash([1.5, 2], count: 2, phase: 0)
+                path.stroke()
+            }
+        }
+    }
+
     /// A row drawn on demand (vector, so it prints sharply).
     static func rowImage(_ row: TableLayout.Row, width: CGFloat) -> NSImage {
         let image = NSImage(size: NSSize(width: max(1, width), height: max(1, row.height)), flipped: true) { _ in
@@ -403,6 +459,7 @@ extension AttributedStringBridge {
                                 1,
                                 cell.frame.height - cell.textInsets.top - cell.textInsets.bottom - cell.alignmentShift))
                         text.draw(with: r, options: [.usesLineFragmentOrigin, .usesFontLeading])
+                        underlineMisspellings(in: text, at: r.origin, width: width, clip: r)
                     }
                 }
                 func line(_ border: TableBorder?, _ from: CGPoint, _ to: CGPoint) {

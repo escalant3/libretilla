@@ -243,6 +243,43 @@ import Testing
         #expect(brightest(row, in: .darkAqua) > 0.7, "light text and borders on a dark page")
     }
 
+    // MARK: Spelling (backlog 16)
+
+    @Test func misspelledCellWordsAreUnderlinedOnScreen() throws {
+        #expect(AttributedStringBridge.misspelledRanges("Teh cat sat").contains(NSRange(location: 0, length: 3)))
+        let (doc, _, o) = try firstTable()
+        let xml = try model(o.xml).replacingTexts([.init(row: 1, cell: 0): "Applez qwzxv"])
+        let layout = AttributedStringBridge(doc).tableLayout(try model(xml))
+        func redPixels(spelling: Bool) throws -> Int {
+            AttributedStringBridge.checksSpellingInTables = spelling
+            defer { AttributedStringBridge.checksSpellingInTables = false }
+            let image = AttributedStringBridge.rowImage(layout.rows[1], width: layout.width)
+            let rep = try #require(
+                NSBitmapImageRep(
+                    bitmapDataPlanes: nil, pixelsWide: Int(layout.width), pixelsHigh: Int(layout.rows[1].height),
+                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                    bytesPerRow: 0, bitsPerPixel: 0))
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            NSAppearance(named: .aqua)?.performAsCurrentDrawingAppearance {
+                image.draw(in: NSRect(x: 0, y: 0, width: layout.width, height: layout.rows[1].height))
+            }
+            NSGraphicsContext.restoreGraphicsState()
+            var count = 0
+            for x in 0..<rep.pixelsWide {
+                for y in 0..<rep.pixelsHigh {
+                    guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), c.alphaComponent > 0.5 else {
+                        continue
+                    }
+                    if c.redComponent > 0.7 && c.greenComponent < 0.4 && c.blueComponent < 0.4 { count += 1 }
+                }
+            }
+            return count
+        }
+        #expect(try redPixels(spelling: true) > 5, "a red underline")
+        #expect(try redPixels(spelling: false) == 0, "none with spell checking off")
+    }
+
     // MARK: Vertical merges (backlog 19)
 
     @Test func mergedCellTextSpansItsRows() throws {
