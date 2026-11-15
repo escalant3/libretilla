@@ -246,6 +246,9 @@ extension AttributedStringBridge {
     ) -> NSAttributedString {
         let out = NSMutableAttributedString()
         var counter = Numbering.Counter(numbering)
+        // A cell is drawn into its row's picture: its floating pictures show inline.
+        var inCell = self
+        inCell.floatsPictures = false
         for content in cell.contents {
             guard case .paragraph(let p) = content else {
                 let (_, run) = styles.resolveParagraphStyle(nil)
@@ -257,7 +260,7 @@ extension AttributedStringBridge {
                 continue
             }
             let text = NSMutableAttributedString(
-                attributedString: paragraphText(p, leadingBlocks: [], counter: &counter))
+                attributedString: inCell.paragraphText(p, leadingBlocks: [], counter: &counter))
             let all = NSRange(location: 0, length: text.length)
             if let shown = text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle {
                 let style = cellParagraphStyle(shown, for: p.properties, tableParagraph: tableParagraph)

@@ -16,7 +16,8 @@ extension AttributedStringBridge {
     /// A floating picture Libretilla places (backlog 11): its anchor takes no room on the line (an empty attachment)
     /// and carries the picture (`.libretillaFloating`), which the text view draws beside its paragraph.
     func floatingPicture(_ inline: OpaqueInline) -> [NSAttributedString.Key: Any]? {
-        guard let ref = inline.image, let placement = ref.placement, let data = images[ref.relationshipId],
+        guard floatsPictures, let ref = inline.image, let placement = ref.placement,
+            let data = images[ref.relationshipId],
             let image = NSImage(data: data)
         else { return nil }
         return Self.floatingAttributes(image, format: ref.format, placement: placement)

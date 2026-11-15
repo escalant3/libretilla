@@ -16,6 +16,9 @@ public struct AttributedStringBridge: Sendable {
     public let images: [String: Data]
     /// The text column width in points (tables wider than this are drawn scaled to fit).
     public let textWidth: CGFloat
+    /// Floating pictures are laid out beside their paragraphs (backlog 11): only in a document's body, whose text
+    /// views draw them. Elsewhere (table cells, headers, footers, notes) they show inline where they're anchored.
+    public var floatsPictures = false
 
     public init(
         styles: StyleSheet, numbering: Numbering = Numbering(), hyperlinkTargets: [String: String] = [:],
@@ -32,6 +35,7 @@ public struct AttributedStringBridge: Sendable {
         self.init(
             styles: document.styles, numbering: document.numbering, hyperlinkTargets: document.hyperlinkTargets,
             images: document.images, textWidth: document.body.pageSetup.textWidth)
+        floatsPictures = true
     }
 
     /// Where `link` points: its new target, its relationship's URL, or nil (bookmark links).

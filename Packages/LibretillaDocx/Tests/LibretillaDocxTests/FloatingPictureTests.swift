@@ -105,4 +105,28 @@ import Testing
         let right = try placement("<wp:align>right</wp:align>")
         #expect(right.frames(size: size, top: 0, columnWidth: 468, page: page).picture.maxX == 468)
     }
+
+    /// Only the body's text views draw floating pictures: in cells, headers, footers and notes they stay inline.
+    @Test func floatingPicturesStayInlineOutsideTheBody() throws {
+        let doc = try OOXMLCodec().read(try Corpus.data("20-floating.docx"))
+        func floating(_ bridge: AttributedStringBridge) -> Int {
+            let text = bridge.attributedString(for: doc.body)
+            var n = 0
+            text.enumerateAttribute(.libretillaFloating, in: NSRange(location: 0, length: text.length)) { v, _, _ in
+                if v != nil { n += 1 }
+            }
+            return n
+        }
+        let body = AttributedStringBridge(doc)
+        #expect(floating(body) == 4)
+        #expect(floating(body.forCell(width: 200)) == 0)
+        #expect(floating(body.forStory(HeadersFooters.Story(partName: nil, body: doc.body))) == 0)
+        // Shown inline instead: a picture-sized attachment.
+        let inline = body.forCell(width: 200).attributedString(for: doc.body)
+        var sizes: [CGSize] = []
+        inline.enumerateAttribute(.attachment, in: NSRange(location: 0, length: inline.length)) { v, _, _ in
+            if let a = v as? NSTextAttachment { sizes.append(a.bounds.size) }
+        }
+        #expect(sizes.filter { $0.width > 90 }.count == 4)
+    }
 }
