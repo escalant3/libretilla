@@ -464,7 +464,9 @@ final class LibretillaDocument: NSDocument {
                 headersFooters: part.headersFooters, differentFirstPage: part.differentFirstPage, bridge: bridge,
                 setup: part.setup, pageOffset: pageOffset, totalPages: totalPages, firstPageNumber: firstPageNumber)
             view.decorations = decorations
-            (info.topMargin, info.bottomMargin) = PrintTextView.margins(clearing: decorations)
+            let margins = PrintTextView.margins(clearing: decorations)
+            (info.topMargin, info.bottomMargin) = (margins.top, margins.bottom)
+            view.firstPageExtra = margins.firstPageExtra
         }
         return NSPrintOperation(view: view, printInfo: info)
     }

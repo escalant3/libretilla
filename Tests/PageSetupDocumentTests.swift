@@ -388,6 +388,39 @@ final class PageSetupDocumentTests: XCTestCase {
         XCTAssertTrue(text.contains("The end."))
     }
 
+    /// Backlog 8: a tall first-page header (a letterhead) pushes down the first page only, as in Word.
+    func testATallFirstPageHeaderPushesOnlyTheFirstPage() throws {
+        var package = try OPCPackage(
+            data: try Data(contentsOf: Self.fixtures.appendingPathComponent("14-headers-footers.docx")))
+        let lines = (1...6).map { "<w:p><w:r><w:t>Letterhead line \($0)</w:t></w:r></w:p>" }.joined()
+        let header = String(decoding: try XCTUnwrap(package["word/header1.xml"]), as: UTF8.self)
+            .replacingOccurrences(of: "</w:hdr>", with: lines + "</w:hdr>")
+        package.setPart("word/header1.xml", data: Data(header.utf8))
+        let url = scratch.appendingPathComponent("letterhead.docx")
+        try package.serialized().write(to: url)
+        let doc = try LibretillaDocument(contentsOf: url, ofType: LibretillaDocument.docxType)
+        makeWindow(for: doc)
+        let pdf = try pdfPages(doc)
+        let height = try XCTUnwrap(pdf.page(at: 0)).bounds(for: .mediaBox).height
+        func bodyTop(_ i: Int) throws -> CGFloat {
+            let page = try XCTUnwrap(pdf.page(at: i))
+            // The body's first line: the highest line below the header.
+            let header = pdf.findString("Letterhead line 6", withOptions: []).first { $0.pages.first == page }
+            // Without the letterhead: below the page's own one-line header (½″ down).
+            let floor = header.map { height - $0.bounds(for: page).minY } ?? 50
+            let tops = try lineBounds(pdf, i).map { height - $0.maxY }.filter { $0 > floor + 1 && $0 < height / 2 }
+            return try XCTUnwrap(tops.min())
+        }
+        let first = try bodyTop(0)
+        let second = try bodyTop(1)
+        let letterhead = try XCTUnwrap(pdf.findString("Letterhead line 6", withOptions: []).first)
+        let page0 = try XCTUnwrap(pdf.page(at: 0))
+        XCTAssertGreaterThan(first, height - letterhead.bounds(for: page0).minY, "page 1's body below its letterhead")
+        XCTAssertLessThan(second, first - 40, "page 2 keeps its own, shorter header's margin")
+        XCTAssertEqual(second, 72, accuracy: 20)
+        doc.close()
+    }
+
     func testPDFUsesTheDocumentsPaperSize() throws {
         let a4 = try pdfPages(try open("07-header-footer.docx"))
         let a4Box = try XCTUnwrap(a4.page(at: 0)).bounds(for: .mediaBox)

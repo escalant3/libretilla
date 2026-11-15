@@ -32,8 +32,8 @@ tracked there, not here. Numbers are stable references; don't renumber when item
       sections restart or continue their numbering in their own format, and the page's number picks odd or even
       headers, as in Word. `SECTIONPAGES` shows its section's page count.*
 - [x] 8. A header taller than the top margin overlaps the body instead of pushing it down. *Done: the tallest
-      header (footer) of a section moves its top (bottom) margin, unless the margin is negative ("exactly").
-      Word does it page by page; Libretilla per section.*
+      header (footer) of a section moves its top (bottom) margin, unless the margin is negative ("exactly"),
+      page by page as in Word: a different first page's taller header or footer moves only the first page.*
 - [x] 9. Even-page headers and footers can't be edited in the sheet. *Done for documents that have them: the
       sheet switches between First, Odd and Even Pages.*
 - [x] 40. The Header and Footer sheet can't turn odd and even pages on or off (`w:evenAndOddHeaders` in the

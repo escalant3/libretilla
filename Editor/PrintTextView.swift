@@ -111,8 +111,13 @@ final class PrintTextView: NSTextView {
     override func locationOfPrintRect(_ rect: NSRect) -> NSPoint {
         let location = super.locationOfPrintRect(rect)
         guard let info = NSPrintOperation.current?.printInfo else { return location }
-        return NSPoint(x: location.x, y: info.paperSize.height - info.topMargin - rect.height)
+        // The first page starts lower when its own header needs more room (backlog 8).
+        let extra = NSPrintOperation.current?.currentPage == 1 ? firstPageExtra.top : 0
+        return NSPoint(x: location.x, y: info.paperSize.height - info.topMargin - extra - rect.height)
     }
+
+    /// The more room the first page's own header and footer need than the other pages' (backlog 8).
+    var firstPageExtra: (top: CGFloat, bottom: CGFloat) = (0, 0)
 
     override func beginDocument() {
         super.beginDocument()
@@ -319,7 +324,10 @@ final class PrintTextView: NSTextView {
         _ newBottom: UnsafeMutablePointer<CGFloat>, top oldTop: CGFloat, bottom oldBottom: CGFloat,
         limit bottomLimit: CGFloat
     ) {
-        super.adjustPageHeightNew(newBottom, top: oldTop, bottom: oldBottom, limit: bottomLimit)
+        // The first page is shorter when its own header and footer need more room (backlog 8).
+        let extra = oldTop < 0.5 ? firstPageExtra.top + firstPageExtra.bottom : 0
+        let oldBottom = oldBottom - extra
+        super.adjustPageHeightNew(newBottom, top: oldTop, bottom: oldBottom, limit: bottomLimit - extra)
         let limit = newBottom.pointee - 0.5
         let afterBreak = breakLineBottoms.first { $0 > oldTop + 0.5 && $0 < limit }
         let beforeParagraph = breakBeforeLines.first { $0.previousBottom > oldTop + 0.5 && $0.top < limit }?.top
@@ -441,7 +449,8 @@ final class PrintTextView: NSTextView {
         let info = op.printInfo
         let left = info.leftMargin
         // From the top of the page.
-        var y = paper.height - info.bottomMargin - notesHeight(notes)
+        let firstExtra = op.currentPage == 1 ? firstPageExtra.bottom : 0
+        var y = paper.height - info.bottomMargin - firstExtra - notesHeight(notes)
         // Word's continuation separator, above a note continued from the page before, spans the column.
         let continued = continuedNotePages.contains(tops[op.currentPage - 1])
         let rule = NSRect(x: left, y: y + 4, width: continued ? textWidth : 144, height: 0.5)
@@ -536,21 +545,31 @@ final class PrintTextView: NSTextView {
 
     /// The page margins that keep the body clear of the headers and footers (backlog 8): as in Word, a header
     /// that reaches below the top margin pushes the body down, and a footer above the bottom margin pushes it up,
-    /// unless the margin is negative ("exactly"). The tallest header and footer of the part count.
-    static func margins(clearing decorations: Decorations) -> (top: CGFloat, bottom: CGFloat) {
+    /// unless the margin is negative ("exactly"). Word does it page by page: the margins come from the default and
+    /// even pages' headers and footers, and a different first page's taller ones push only the first page
+    /// (`firstPageExtra`, the more room it needs at the top and bottom).
+    static func margins(clearing decorations: Decorations)
+        -> (top: CGFloat, bottom: CGFloat, firstPageExtra: (top: CGFloat, bottom: CGFloat))
+    {
         let setup = decorations.setup
         let distances = setup.headerFooterDistances
-        func tallest(_ kind: HeadersFooters.Kind) -> CGFloat {
-            HeadersFooters.Slot.allCases.compactMap { slot in
+        func tallest(_ kind: HeadersFooters.Kind, _ slots: [HeadersFooters.Slot]) -> CGFloat {
+            slots.compactMap { slot in
                 decorations.headersFooters.stories[.init(kind, slot)].map {
                     height(of: text(of: $0, page: 1, of: 1, bridge: decorations.bridge), width: setup.textWidth)
                 }
             }.max() ?? 0
         }
-        var (top, bottom) = (setup.margins.top, setup.margins.bottom)
-        if setup.top >= 0 { top = max(top, distances.header + tallest(.header)) }
-        if setup.bottom >= 0 { bottom = max(bottom, distances.footer + tallest(.footer)) }
-        return (top, bottom)
+        func margins(_ slots: [HeadersFooters.Slot]) -> (top: CGFloat, bottom: CGFloat) {
+            var (top, bottom) = (setup.margins.top, setup.margins.bottom)
+            if setup.top >= 0 { top = max(top, distances.header + tallest(.header, slots)) }
+            if setup.bottom >= 0 { bottom = max(bottom, distances.footer + tallest(.footer, slots)) }
+            return (top, bottom)
+        }
+        let pages = margins([.default, .even])
+        guard decorations.differentFirstPage else { return (pages.top, pages.bottom, (0, 0)) }
+        let first = margins([.first])
+        return (pages.top, pages.bottom, (max(0, first.top - pages.top), max(0, first.bottom - pages.bottom)))
     }
 
     /// The header or footer text for page `page` of `pages` (`sectionPages` in its section), or nil if the page
