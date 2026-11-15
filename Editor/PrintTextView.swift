@@ -52,7 +52,8 @@ final class PrintTextView: NSTextView {
     let floatingPictures = FloatingPictureLayout()
     private lazy var everyLineBottom: [CGFloat] = allLineBottoms()
 
-    convenience init(text: NSAttributedString, width: CGFloat) {
+    /// `page`: the paper's width and left margin, for floating pictures placed from the page.
+    convenience init(text: NSAttributedString, width: CGFloat, page: (width: CGFloat, leftMargin: CGFloat)? = nil) {
         self.init(usingTextLayoutManager: true)
         // List markers (gap G4).
         textLayoutManager?.delegate = ListMarkerLayout.shared
@@ -65,6 +66,7 @@ final class PrintTextView: NSTextView {
         textStorage?.setAttributedString(Self.printable(text))
         sizeToFit()
         // Floating pictures beside their paragraphs (backlog 11): text makes room for them, then the view's height.
+        floatingPictures.page = page
         if floatingPictures.update(self) { sizeToFit() }
         // Drawing headers and footers changes the frame for a moment; the text must not reflow.
         textContainer?.widthTracksTextView = false

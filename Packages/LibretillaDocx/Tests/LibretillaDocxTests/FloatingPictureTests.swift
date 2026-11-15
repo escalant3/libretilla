@@ -81,4 +81,28 @@ import Testing
         let before = layout.placed.map(\.frame)
         #expect(!layout.update(view), "\(before) → \(layout.placed.map(\.frame))")
     }
+
+    @Test func picturesPlacedFromThePage() throws {
+        func placement(_ h: String) throws -> FloatingPlacement {
+            let xml =
+                #"<wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" "#
+                + #"distT="0" distB="0" distL="0" distR="0" simplePos="0" behindDoc="0">"#
+                + #"<wp:positionH relativeFrom="page">\#(h)</wp:positionH>"#
+                + #"<wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV>"#
+                + "<wp:wrapSquare wrapText=\"bothSides\"/></wp:anchor>"
+            return try #require(FloatingPlacement(anchor: try RawXML.Document(data: Data(xml.utf8)).root))
+        }
+        let size = CGSize(width: 96, height: 72)
+        let page = (width: CGFloat(612), leftMargin: CGFloat(72))
+        // 2″ from the paper's edge is 1″ into a column with 1″ margins.
+        let offset = try placement("<wp:posOffset>1828800</wp:posOffset>")
+        #expect(offset.fromPage)
+        #expect(offset.frames(size: size, top: 0, columnWidth: 468, page: page).picture.minX == 72)
+        // Centred on the page (equal margins: centred in the column too).
+        let centre = try placement("<wp:align>center</wp:align>")
+        #expect(centre.frames(size: size, top: 0, columnWidth: 468, page: page).picture.midX == 234)
+        // In the right margin: kept in the column, where the text views draw.
+        let right = try placement("<wp:align>right</wp:align>")
+        #expect(right.frames(size: size, top: 0, columnWidth: 468, page: page).picture.maxX == 468)
+    }
 }

@@ -278,6 +278,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, @preconc
         loadViewIfNeeded()
         let oldColumn = pageSetup.textWidth
         pageSetup = setup
+        textView.floatingPictures.page = (setup.pageSize.width, setup.margins.left)
+        textView.scheduleFloatingLayout()
         let column = setup.textWidth
         let margins = setup.margins
         canvas.pageWidth = setup.pageSize.width

@@ -468,7 +468,9 @@ final class LibretillaDocument: NSDocument {
     ) -> NSPrintOperation {
         let info = Self.printInfo(for: part.setup, basedOn: printInfo)
         info.dictionary().addEntries(from: settings)
-        let view = PrintTextView(text: part.text, width: part.setup.textWidth)
+        let view = PrintTextView(
+            text: part.text, width: part.setup.textWidth,
+            page: (part.setup.pageSize.width, part.setup.margins.left))
         if !part.headersFooters.stories.isEmpty {
             let decorations = PrintTextView.Decorations(
                 headersFooters: part.headersFooters, differentFirstPage: part.differentFirstPage, bridge: bridge,

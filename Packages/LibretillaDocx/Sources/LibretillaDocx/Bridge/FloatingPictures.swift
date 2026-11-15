@@ -22,6 +22,8 @@ public final class FloatingPictureLayout {
     }
 
     public private(set) var placed: [Placed] = []
+    /// The page's width and left margin, for pictures placed from the page.
+    public var page: (width: CGFloat, leftMargin: CGFloat)?
 
     public init() {}
 
@@ -64,7 +66,7 @@ public final class FloatingPictureLayout {
                         ? Self.lineTop(at: start, layout: layout, content: content)
                         : Self.paragraphTop(at: start, layout: layout, content: content)
                 else { continue }
-                let frames = box.placement.frames(size: box.size, top: top, columnWidth: width)
+                let frames = box.placement.frames(size: box.size, top: top, columnWidth: width, page: page)
                 result.append(Placed(location: location, frame: frames.picture, box: box))
                 if !frames.exclusion.isNull { exclusions.append(frames.exclusion) }
             }

@@ -37,7 +37,7 @@ public struct ImageReference: Sendable, Equatable {
 /// Where a floating picture (`wp:anchor`, ECMA-376 Part 1, §20.4.2.3) goes, for the cases Libretilla lays out: placed
 /// from its paragraph (or line) vertically and from the column (or margins) horizontally, with text wrapping on
 /// its sides (square, tight, through) or above and below it, or none (behind or in front of the text). Pictures
-/// placed from the page stay inline.
+/// placed vertically from the page or its margins stay inline.
 public struct FloatingPlacement: Sendable, Equatable {
     public enum Horizontal: Sendable, Equatable {
         case left, center, right
@@ -53,6 +53,8 @@ public struct FloatingPlacement: Sendable, Equatable {
         case none(behind: Bool)
     }
     public var horizontal: Horizontal
+    /// `horizontal` is from the page's left edge (else the column's).
+    public var fromPage: Bool
     /// Below the top of its paragraph (or of its line, `fromLine`), in points.
     public var vertical: CGFloat
     public var fromLine: Bool
@@ -61,7 +63,8 @@ public struct FloatingPlacement: Sendable, Equatable {
     public var distance: NSEdgeInsets
 
     public static func == (a: Self, b: Self) -> Bool {
-        a.horizontal == b.horizontal && a.vertical == b.vertical && a.fromLine == b.fromLine && a.wrap == b.wrap
+        a.horizontal == b.horizontal && a.fromPage == b.fromPage && a.vertical == b.vertical && a.fromLine == b.fromLine
+            && a.wrap == b.wrap
             && a.distance.top == b.distance.top && a.distance.left == b.distance.left
             && a.distance.bottom == b.distance.bottom && a.distance.right == b.distance.right
     }
@@ -72,7 +75,7 @@ public struct FloatingPlacement: Sendable, Equatable {
         }
         guard e.attribute("simplePos") != "1",
             let h = e.firstChild(named: "wp:positionH"), let v = e.firstChild(named: "wp:positionV"),
-            ["column", "margin"].contains(h.attribute("relativeFrom") ?? ""),
+            ["column", "margin", "page"].contains(h.attribute("relativeFrom") ?? ""),
             ["paragraph", "line"].contains(v.attribute("relativeFrom") ?? "")
         else { return nil }
         switch h.firstChild(named: "wp:align")?.text {
@@ -84,6 +87,7 @@ public struct FloatingPlacement: Sendable, Equatable {
             horizontal = .offset(offset)
         default: return nil
         }
+        fromPage = h.attribute("relativeFrom") == "page"
         // Placed by alignment from a paragraph is rare (Word writes an offset): read as its top.
         vertical = points(v.firstChild(named: "wp:posOffset")?.text) ?? 0
         fromLine = v.attribute("relativeFrom") == "line"
@@ -107,15 +111,20 @@ public struct FloatingPlacement: Sendable, Equatable {
     static let narrowestSide: CGFloat = 72
 
     /// The picture's rectangle (`size`) in a column `width` wide, its top `top` (the paragraph's or line's), and
-    /// the rectangle text keeps out of.
-    public func frames(size: CGSize, top: CGFloat, columnWidth width: CGFloat) -> (picture: CGRect, exclusion: CGRect) {
-        let x: CGFloat =
+    /// the rectangle text keeps out of. A picture placed from the page needs the `page`'s width and left margin;
+    /// it's kept inside the column (the text views draw only there).
+    public func frames(
+        size: CGSize, top: CGFloat, columnWidth width: CGFloat, page: (width: CGFloat, leftMargin: CGFloat)? = nil
+    ) -> (picture: CGRect, exclusion: CGRect) {
+        let (start, span) = fromPage ? page.map { (-$0.leftMargin, $0.width) } ?? (0, width) : (0, width)
+        var x: CGFloat =
             switch horizontal {
-            case .left: 0
-            case .center: (width - size.width) / 2
-            case .right: width - size.width
-            case .offset(let o): o
+            case .left: start
+            case .center: start + (span - size.width) / 2
+            case .right: start + span - size.width
+            case .offset(let o): start + o
             }
+        if fromPage { x = min(max(x, 0), max(0, width - size.width)) }
         let picture = CGRect(x: x, y: top + vertical, width: size.width, height: size.height)
         var exclusion = CGRect(
             x: picture.minX - distance.left, y: picture.minY - distance.top,
