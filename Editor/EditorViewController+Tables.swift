@@ -82,7 +82,9 @@ extension EditorViewController {
     /// Redraws every table for the current text width, after a page setup change (backlog 20): a table wider
     /// than the text column is scaled to fit it. Display only: each row keeps its character and block, so the
     /// document, its saved XML and the undo stack are untouched.
-    func refitTables() {
+    /// `onlyStale`: only tables drawn for another width (an undo bringing back a table drawn before a page setup
+    /// change).
+    func refitTables(onlyStale: Bool = false) {
         guard let storage = textView.textStorage else { return }
         var tables: [(range: NSRange, box: OpaqueBlockBox)] = []
         storage.enumerateAttribute(.libretillaBlock, in: NSRange(location: 0, length: storage.length)) { v, r, _ in
@@ -103,6 +105,14 @@ extension EditorViewController {
                 (text.string as NSString).substring(to: range.length)
                     == (storage.string as NSString).substring(with: range)
             else { continue }
+            if onlyStale,
+                let shown = storage.attribute(.attachment, at: range.location, effectiveRange: nil)
+                    as? NSTextAttachment,
+                let fitted = text.attribute(.attachment, at: 0, effectiveRange: nil) as? NSTextAttachment,
+                abs(shown.bounds.width - fitted.bounds.width) < 0.5
+            {
+                continue
+            }
             retireAttachments(in: range)
             for i in 0..<range.length {
                 let attrs = text.attributes(at: i, effectiveRange: nil)

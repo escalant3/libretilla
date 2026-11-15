@@ -71,8 +71,8 @@ tracked there, not here. Numbers are stable references; don't renumber when item
       the bottom if needed, as in Word; each row draws only its own lines. Cell vertical alignment (`w:vAlign`)
       places text at the top, centre or bottom of its cell (or merged rows), and the cell editor opens there.*
 - [x] 20. A table keeps its width after a page setup change until the document is reopened. *Done: tables
-      are redrawn for the new text width (display only). Undoing an edit made before the change can bring back
-      a table drawn at the old width until the next page setup change.*
+      are redrawn for the new text width (display only). Text that brings a table back drawn for another width
+      (an undo) is refitted right after.*
 - [x] 21. Cells containing links, images or nested tables can't be edited in the sheet. *Done in place (ADR
       0008): such cells are typed into on the page; links and pictures keep their markup and a nested table is
       kept whole (its own cells still go through Edit Table…). The sheet still shows these cells read-only.*

@@ -93,6 +93,40 @@ final class TableCommandTests: XCTestCase {
         XCTAssertEqual(try tableXML(), before)
     }
 
+    /// Backlog 20: undo and redo across a page setup change keep tables drawn for the current text width.
+    func testUndoAcrossAPageSetupChangeKeepsTablesFitted() throws {
+        try open("04-tables.docx")
+        let wide = try XCTUnwrap(firstTableWidth)
+        // An edit at the old width: the table, then text before it.
+        let found = try XCTUnwrap(editor.table(at: firstRow))
+        let model = try XCTUnwrap(TableModel(xml: found.box.block.xml))
+        editor.replaceTable(found.range, box: found.box, with: model.replacingTexts([.init(row: 2, cell: 2): "Juicy"]))
+        tv.setSelectedRange(NSRange(location: 0, length: 0))
+        tv.insertText("Typed. ", replacementRange: tv.selectedRange())
+        tv.breakUndoCoalescing()
+        var setup = doc.pageSetup
+        setup.left += 4 * 1440
+        doc.setPageSetup(setup)
+        let narrow = try XCTUnwrap(firstTableWidth)
+        XCTAssertLessThan(narrow, wide)
+        doc.undoManager?.undo()
+        XCTAssertEqual(try XCTUnwrap(firstTableWidth), wide, accuracy: 0.5, "page setup undone")
+        doc.undoManager?.redo()
+        XCTAssertEqual(try XCTUnwrap(firstTableWidth), narrow, accuracy: 0.5, "page setup redone")
+
+        // Text bringing back the table drawn for another width (as an undo could) is refitted.
+        let stale = try XCTUnwrap(editor.table(at: firstRow))
+        let old = try XCTUnwrap(editor.bridge.forCell(width: wide).tableText(stale.box.block, leadingBlocks: []))
+        let storage = try XCTUnwrap(tv.textStorage)
+        storage.beginEditing()
+        storage.replaceCharacters(
+            in: NSRange(location: stale.range.location, length: stale.range.length + 1), with: old)
+        storage.endEditing()
+        XCTAssertEqual(try XCTUnwrap(firstTableWidth), wide, accuracy: 0.5)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertEqual(try XCTUnwrap(firstTableWidth), narrow, accuracy: 0.5, "refitted")
+    }
+
     func testTypingInsideATableIsRefused() throws {
         try open("04-tables.docx")
         let before = tv.string

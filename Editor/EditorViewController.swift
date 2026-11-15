@@ -20,6 +20,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, @preconc
     var cellEditor: TableCellEditor?
     /// While the cell editor's changes are shown in the page (the caret may move, but not because of the user).
     var isShowingTable = false
+    private var staleTableRefitScheduled = false
     /// Find and Replace over the body and table cells (backlog 16).
     private(set) lazy var documentFinder = DocumentFinder(editor: self)
     /// Attachments just replaced without an undo step (previews, refits): kept a moment, because TextKit 2 may still
@@ -380,10 +381,34 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, @preconc
             layout.invalidateRenderingAttributes(for: range)
         }
         guard !isLoading else { return }
-        if editedMask.contains(.editedCharacters) { fitNewPictures(in: textStorage, range: editedRange) }
+        if editedMask.contains(.editedCharacters) {
+            fitNewPictures(in: textStorage, range: editedRange)
+            if !isShowingTable { scheduleStaleTableRefit(textStorage, range: editedRange) }
+        }
         bridge.reconcile(textStorage, range: editedRange)
         // Splitting, joining or reformatting paragraphs can change list numbers further down.
         if !bridge.numbering.nums.isEmpty { scheduleRenumber() }
+    }
+
+    /// Text that brings back a table (undo, redo, paste) may hold it drawn for another text width (backlog 20).
+    private func scheduleStaleTableRefit(_ storage: NSTextStorage, range: NSRange) {
+        var hasTable = false
+        storage.enumerateAttribute(.libretillaTableRow, in: range) { v, _, stop in
+            if v != nil {
+                hasTable = true
+                stop.pointee = true
+            }
+        }
+        guard hasTable, !staleTableRefitScheduled else { return }
+        staleTableRefitScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.staleTableRefitScheduled = false
+            let wasLoading = self.isLoading
+            self.isLoading = true
+            self.refitTables(onlyStale: true)
+            self.isLoading = wasLoading
+        }
     }
 
     private func scheduleRenumber() {
