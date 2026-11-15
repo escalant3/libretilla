@@ -112,8 +112,8 @@ tracked there, not here. Numbers are stable references; don't renumber when item
       endnotes after the last paragraph, as in Word. A note too long for its page continues at the foot of the
       next, first, under a full-width separator (only if a page follows: the last page doesn't grow one). In the
       editor they're still chips, but double-clicking a footnote or endnote number edits its note in a sheet
-      (undoable; a save rewrites only that note). Notes can't be added or deleted yet; comments, text boxes and
-      equations stay chips.*
+      (undoable; a save rewrites only that note), and double-clicking a text box edits its text (in the drawing and
+      its VML copy). Notes can't be added or deleted yet; comments and equations stay chips.*
 
 ## Print and PDF
 

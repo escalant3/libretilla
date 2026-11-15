@@ -19,7 +19,8 @@ extension EditorViewController {
         guard textView.isEditable, let document, let window = view.window, let (kind, id) = noteReference(at: index),
             let story = document.notes.story(kind, id: id)
         else { return false }
-        let sheet = NoteSheet(story: story, kind: kind, bridge: bridge)
+        let title = kind == .footnote ? String(localized: "Footnote") : String(localized: "Endnote")
+        let sheet = NoteSheet(story: story, title: title, bridge: bridge)
         sheet.onDone = { [weak document] note in document?.setNote(note, kind, id: id) }
         noteEditor = sheet
         sheet.present(on: window) { [weak self] in
@@ -28,5 +29,39 @@ extension EditorViewController {
             self.view.window?.makeFirstResponder(self.textView)
         }
         return true
+    }
+
+    /// Opens the sheet editing the text box at `index`. False if there's none Libretilla can edit.
+    @discardableResult
+    func openTextBoxEditor(at index: Int) -> Bool {
+        guard textView.isEditable, let window = view.window, let storage = textView.textStorage, index >= 0,
+            index < storage.length,
+            let box = storage.attribute(.libretillaOpaque, at: index, effectiveRange: nil) as? OpaqueInlineBox,
+            let story = box.inline.textBoxStory
+        else { return false }
+        let sheet = NoteSheet(story: story, title: String(localized: "Text box"), bridge: bridge)
+        sheet.onDone = { [weak self] edited in
+            guard let self, let new = box.inline.replacingTextBox(with: edited) else { return }
+            self.replaceObject(at: index, box: box, with: new)
+        }
+        noteEditor = sheet
+        sheet.present(on: window) { [weak self] in
+            guard let self else { return }
+            self.noteEditor = nil
+            self.view.window?.makeFirstResponder(self.textView)
+        }
+        return true
+    }
+
+    /// Gives the object character at `index` (still `box`'s) a new inline, as one undoable change.
+    func replaceObject(at index: Int, box: OpaqueInlineBox, with inline: OpaqueInline) {
+        guard let storage = textView.textStorage, index < storage.length,
+            storage.attribute(.libretillaOpaque, at: index, effectiveRange: nil) as? OpaqueInlineBox === box
+        else { return }
+        let range = NSRange(location: index, length: 1)
+        guard textView.shouldChangeText(in: range, replacementString: nil) else { return }
+        storage.addAttribute(.libretillaOpaque, value: OpaqueInlineBox(inline), range: range)
+        textView.didChangeText()
+        textView.undoManager?.setActionName(String(localized: "Typing"))
     }
 }

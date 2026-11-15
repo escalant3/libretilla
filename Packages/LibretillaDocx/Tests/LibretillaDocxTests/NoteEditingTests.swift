@@ -35,4 +35,31 @@ import Testing
         let after = String(decoding: try #require(try OPCPackage(data: data)["word/footnotes.xml"]), as: UTF8.self)
         #expect(after.replacingOccurrences(of: "Note three.", with: "Footnote 3.") == before, "only that text changed")
     }
+
+    @Test func aTextBoxsTextIsEditedInEachCopy() throws {
+        let doc = try codec.read(try Corpus.data("10-word-features.docx"))
+        let box = try #require(
+            doc.body.blocks.lazy.compactMap { block -> OpaqueInline? in
+                guard case .paragraph(let p) = block else { return nil }
+                return p.inlines.lazy.compactMap {
+                    if case .opaque(let o) = $0, o.textBoxStory != nil { o } else { nil }
+                }
+                .first
+            }.first)
+        let story = try #require(box.textBoxStory)
+        #expect(story.body.plainText.contains("Floating text box with square wrapping."))
+        let bridge = AttributedStringBridge(doc).forStory(story)
+        let text = NSMutableAttributedString(attributedString: bridge.attributedString(for: story.body))
+        text.replaceCharacters(in: (text.string as NSString).range(of: "square"), with: "tight")
+        var edited = story
+        edited.body = bridge.body(from: text, base: story.body).body
+        let new = try #require(box.replacingTextBox(with: edited))
+        let xml = String(decoding: new.xml, as: UTF8.self)
+        #expect(xml.components(separatedBy: "Floating text box with tight wrapping.").count == 3, "both copies")
+        #expect(!xml.contains("square wrapping."))
+        #expect(new.printedText?.hasPrefix("Floating text box with tight wrapping.") == true)
+        #expect(
+            xml.replacingOccurrences(of: "tight wrapping.", with: "square wrapping.")
+                == String(decoding: box.xml, as: UTF8.self))
+    }
 }

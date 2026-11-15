@@ -2,7 +2,7 @@ import AppKit
 import LibretillaDocx
 import SwiftUI
 
-/// Editing a footnote or endnote (backlog 24): double-click its number in the text. The note's paragraphs show in a
+/// Editing a footnote or endnote, or a text box's text (backlog 24): double-click its number or chip. The note's paragraphs show in a
 /// text view laid out by the same bridge as the body, as the Header and Footer sheet does; `onDone` gets the note
 /// only if it changed.
 @MainActor
@@ -15,10 +15,10 @@ final class NoteSheet {
     private let bridge: AttributedStringBridge
     private let delegate: StoryDelegate
 
-    init(story: HeadersFooters.Story, kind: OpaqueInline.NoteKind, bridge: AttributedStringBridge) {
+    init(story: HeadersFooters.Story, title: String, bridge: AttributedStringBridge) {
         self.story = story
         self.bridge = bridge.forStory(story)
-        title = kind == .footnote ? String(localized: "Footnote") : String(localized: "Endnote")
+        self.title = title
         delegate = StoryDelegate(bridge: self.bridge)
         textView = HeaderFooterSheet.storyTextView(label: title, bridge: self.bridge, delegate: delegate)
         delegate.isLoading = true

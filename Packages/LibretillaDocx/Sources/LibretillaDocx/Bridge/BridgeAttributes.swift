@@ -114,7 +114,7 @@ public final class ParagraphFormat: NSObject, @unchecked Sendable {
 
 public final class OpaqueInlineBox: NSObject, @unchecked Sendable {
     public let inline: OpaqueInline
-    init(_ inline: OpaqueInline) { self.inline = inline }
+    public init(_ inline: OpaqueInline) { self.inline = inline }
 }
 
 public final class HyperlinkBox: NSObject, @unchecked Sendable {

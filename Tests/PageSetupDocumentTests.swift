@@ -454,6 +454,40 @@ final class PageSetupDocumentTests: XCTestCase {
         doc.close()
     }
 
+    /// Backlog 24: double-clicking a text box edits its text, in the drawing and its VML copy.
+    func testEditingATextBox() throws {
+        let doc = try open("10-word-features.docx")
+        let editor = try XCTUnwrap(doc.editor)
+        let storage = try XCTUnwrap(editor.textView.textStorage)
+        var at: Int?
+        storage.enumerateAttribute(.libretillaOpaque, in: NSRange(location: 0, length: storage.length)) { v, r, stop in
+            if (v as? OpaqueInlineBox)?.inline.textBoxStory != nil {
+                at = r.location
+                stop.pointee = true
+            }
+        }
+        let index = try XCTUnwrap(at)
+        XCTAssertTrue(editor.textView(editor.textView, doubleClickedAt: index, on: index))
+        let sheet = try XCTUnwrap(editor.noteEditor)
+        defer { if let w = editor.view.window, let s = w.attachedSheet { w.endSheet(s) } }
+        let r = (sheet.textView.string as NSString).range(of: "square")
+        sheet.textView.insertText("tight", replacementRange: r)
+        sheet.done()
+        func documentXML() throws -> String {
+            let url = scratch.appendingPathComponent("\(UUID()).docx")
+            let done = expectation(description: "saved")
+            doc.save(to: url, ofType: LibretillaDocument.docxType, for: .saveToOperation) { _ in done.fulfill() }
+            wait(for: [done], timeout: 10)
+            return String(
+                decoding: try XCTUnwrap(try OPCPackage(data: Data(contentsOf: url))["word/document.xml"]), as: UTF8.self
+            )
+        }
+        XCTAssertEqual(try documentXML().components(separatedBy: "Floating text box with tight wrapping.").count, 3)
+        doc.undoManager?.undo()
+        XCTAssertEqual(try documentXML().components(separatedBy: "Floating text box with square wrapping.").count, 3)
+        doc.close()
+    }
+
     func testPDFUsesTheDocumentsPaperSize() throws {
         let a4 = try pdfPages(try open("07-header-footer.docx"))
         let a4Box = try XCTUnwrap(a4.page(at: 0)).bounds(for: .mediaBox)
