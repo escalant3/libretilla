@@ -284,4 +284,147 @@ final class TableCommandTests: XCTestCase {
         XCTAssertEqual(inner.rows[0].cells.map(\.text), ["in-1", "in-2"])
         XCTAssertEqual(saved.rows[0].cells[1].paragraphs.last?.text, "Below")
     }
+
+    // MARK: Find in cells (backlog 16)
+
+    /// The find bar's string, and the range of `s` in it.
+    func searched(_ s: String) throws -> NSRange {
+        let all = editor.documentFinder.segments.map(\.string).joined()
+        let r = (all as NSString).range(of: s)
+        XCTAssertNotEqual(r.location, NSNotFound, "\(s) in \(all)")
+        return r
+    }
+
+    func testFindSeesCellTextOneCellAtATime() throws {
+        try open("04-tables.docx")
+        let finder = editor.documentFinder
+        let green = try searched("Green")
+        XCTAssertEqual(
+            finder.place(of: green),
+            .cell(tableLocation: firstRow, position: .init(row: 1, cell: 2), range: NSRange(location: 0, length: 5)))
+        XCTAssertEqual(
+            finder.range(
+                of: .cell(
+                    tableLocation: firstRow, position: .init(row: 1, cell: 2), range: NSRange(location: 0, length: 5))),
+            green)
+        let all = finder.segments.map(\.string).joined() as NSString
+        XCTAssertNotEqual(all.range(of: "Apples").location, NSNotFound, "the cells' text in place of row pictures")
+        // Each segment ends a search: no match runs from one cell into the next.
+        var range = NSRange()
+        var boundary: ObjCBool = false
+        _ = finder.string(at: green.location, effectiveRange: &range, endsWithSearchBoundary: &boundary)
+        XCTAssertEqual(range.location, green.location)
+        XCTAssertTrue(boundary.boolValue)
+        // Body text still maps to itself.
+        let bodyText = (tv.string as NSString).range(of: "A nested table:")
+        let inSearch = try searched("A nested table:")
+        XCTAssertEqual(finder.place(of: inSearch), .body(bodyText))
+        XCTAssertEqual(finder.stringLength, all.length)
+        // The Find menu goes to this find bar, from the page and from a cell.
+        let findItem = NSMenuItem(
+            title: "Find…", action: #selector(NSTextView.performFindPanelAction(_:)), keyEquivalent: "")
+        findItem.tag = Int(NSFindPanelAction.showFindPanel.rawValue)
+        XCTAssertTrue(tv.validateUserInterfaceItem(findItem))
+        let cell = try editCell(1, 2)
+        XCTAssertTrue(cell.validateUserInterfaceItem(findItem))
+        editor.endCellEditing()
+    }
+
+    func testSelectingAMatchInACellOpensItAndKeepsTheFindBarsKeyboard() throws {
+        try open("04-tables.docx")
+        let finder = editor.documentFinder
+        let pears = try searched("Pears")
+        finder.selectedRanges = [NSValue(range: pears)]
+        XCTAssertEqual(editor.cellEditor?.position, .init(row: 2, cell: 0))
+        XCTAssertEqual(editor.cellEditor?.textView.selectedRange(), NSRange(location: 0, length: 5))
+        XCTAssertNotEqual(tv.window?.firstResponder, editor.cellEditor?.textView, "the cell doesn't take the keyboard")
+        XCTAssertEqual(finder.firstSelectedRange, pears)
+        // The next match in the same table moves the cell editor.
+        let green = try searched("Green")
+        finder.selectedRanges = [NSValue(range: green)]
+        XCTAssertEqual(editor.cellEditor?.position, .init(row: 1, cell: 2))
+        XCTAssertFalse(finder.rects(forCharacterRange: green)?.isEmpty ?? true, "the match's rectangle")
+        let rect = try XCTUnwrap(finder.rects(forCharacterRange: green)?.first?.rectValue)
+        let row = try XCTUnwrap(editor.pictureFrame(at: firstRow + 2))
+        XCTAssertTrue(row.contains(CGPoint(x: rect.midX, y: rect.midY)), "in its row: \(rect) \(row)")
+        // A match in the body closes the cell.
+        let body = try searched("A nested table:")
+        finder.selectedRanges = [NSValue(range: body)]
+        XCTAssertNil(editor.cellEditor)
+        XCTAssertEqual(tv.selectedRange(), (tv.string as NSString).range(of: "A nested table:"))
+        // Moving the caret in the page closes a cell the find bar opened.
+        finder.selectedRanges = [NSValue(range: green)]
+        XCTAssertNotNil(editor.cellEditor)
+        tv.setSelectedRange(NSRange(location: 0, length: 0))
+        XCTAssertNil(editor.cellEditor)
+        XCTAssertEqual(tv.selectedRange().location, 0)
+    }
+
+    func testReplacingInCellsAndBody() throws {
+        try open("04-tables.docx")
+        let finder = editor.documentFinder
+        // As Replace All does: the later match first.
+        let green = try searched("Green")
+        let pears = try searched("Pears")
+        finder.replaceCharacters(in: pears, with: "Plums")
+        finder.replaceCharacters(in: green, with: "Red")
+        finder.didReplaceCharacters()
+        XCTAssertNil(editor.cellEditor)
+        XCTAssertEqual(try cellText(1, 2), "Red")
+        XCTAssertEqual(try cellText(2, 0), "Plums")
+        doc.undoManager?.undo()
+        XCTAssertEqual(try cellText(1, 2), "Green", "one step for the table")
+        XCTAssertEqual(try cellText(2, 0), "Pears")
+
+        let body = try searched("A nested table:")
+        finder.replaceCharacters(in: body, with: "An inner table:")
+        finder.didReplaceCharacters()
+        XCTAssertTrue(tv.string.contains("An inner table:"))
+        XCTAssertTrue(try searched("An inner table:").length > 0, "the searched string follows the change")
+    }
+
+    /// The real find bar, through `NSTextFinder`: Replace All reaches body and cells.
+    func testFindBarFindsAndReplacesInCells() throws {
+        let findPasteboard = NSPasteboard(name: .find)
+        let previous = findPasteboard.string(forType: .string)
+        defer {
+            findPasteboard.clearContents()
+            if let previous { findPasteboard.setString(previous, forType: .string) }
+        }
+        func spin() { RunLoop.current.run(until: Date().addingTimeInterval(0.5)) }
+        try open("04-tables.docx")
+        let finder = editor.documentFinder.finder
+        // The find bar works in a window on screen; it takes its search string from the find pasteboard.
+        tv.window?.orderFront(nil)
+        tv.setSelectedRange(NSRange(location: 0, length: 0))
+        findPasteboard.clearContents()
+        findPasteboard.setString("Pears", forType: .string)
+        finder.performAction(.showFindInterface)
+        spin()
+        // With incremental search, Find Next shows the match (the search ends selecting it, below).
+        finder.performAction(.nextMatch)
+        spin()
+        let pears = try searched("Pears")
+        editor.documentFinder.selectedRanges = [NSValue(range: pears)]
+        XCTAssertEqual(editor.cellEditor?.position, .init(row: 2, cell: 0), "the match opens its cell")
+
+        findPasteboard.clearContents()
+        findPasteboard.setString("e", forType: .string)
+        finder.performAction(.showReplaceInterface)
+        spin()
+        func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+        let bar = try XCTUnwrap(finder.findBarContainer?.findBarView, "the find bar is shown")
+        let fields = views(bar).compactMap { $0 as? NSTextField }
+        XCTAssertEqual(fields.first { $0 is NSSearchField }?.stringValue, "e")
+        let replace = try XCTUnwrap(fields.first { !($0 is NSSearchField) && $0.isEditable }, "the replace field")
+        replace.stringValue = "E"
+        replace.sendAction(replace.action, to: replace.target)
+        finder.performAction(.replaceAll)
+        spin()
+        editor.endCellEditing()
+        XCTAssertEqual(try cellText(1, 2), "GrEEn")
+        XCTAssertEqual(try cellText(2, 0), "PEars")
+        XCTAssertFalse(tv.string.contains("table"), "the body too")
+        finder.performAction(.hideFindInterface)
+    }
 }

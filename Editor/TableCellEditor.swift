@@ -41,6 +41,7 @@ final class TableCellEditor: NSObject, NSTextViewDelegate, @preconcurrency NSTex
         textView = CellTextView(usingTextLayoutManager: true)
         super.init()
         textView.cellEditor = self
+        textView.documentFinder = editor.documentFinder
         textView.textLayoutManager?.delegate = ListMarkerLayout.shared
         textView.isRichText = true
         textView.importsGraphics = false
@@ -58,6 +59,13 @@ final class TableCellEditor: NSObject, NSTextViewDelegate, @preconcurrency NSTex
         textView.textContentStorage?.delegate = self
         textView.setAccessibilityLabel(String(localized: "Table cell"))
         load(position)
+    }
+
+    /// Shows cell `position` (the find bar moving to a match in another cell of the table).
+    func show(_ position: TableModel.CellPosition) {
+        switching = true
+        load(position)
+        switching = false
     }
 
     /// The table's rows and the line break after them (what `replaceTable` replaces).
@@ -270,4 +278,18 @@ final class TableCellEditor: NSObject, NSTextViewDelegate, @preconcurrency NSTex
 /// The text view a table cell is typed in.
 final class CellTextView: NSTextView {
     weak var cellEditor: TableCellEditor?
+    /// The page's find bar searches the cells too (backlog 16).
+    weak var documentFinder: DocumentFinder?
+
+    override func performFindPanelAction(_ sender: Any?) { documentFinder?.perform(sender) }
+    override func performTextFinderAction(_ sender: Any?) { documentFinder?.perform(sender) }
+
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        if let finder = documentFinder, Self.isFinderAction(item.action) { return finder.validate(item) }
+        return super.validateUserInterfaceItem(item)
+    }
+
+    static func isFinderAction(_ action: Selector?) -> Bool {
+        action == #selector(performFindPanelAction(_:)) || action == #selector(performTextFinderAction(_:))
+    }
 }

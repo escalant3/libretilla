@@ -18,6 +18,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, @preconc
     let pictureHandles = PictureHandles()
     /// The table cell being typed into (backlog 15).
     var cellEditor: TableCellEditor?
+    /// While the cell editor's changes are shown in the page (the caret may move, but not because of the user).
+    var isShowingTable = false
+    /// Find and Replace over the body and table cells (backlog 16).
+    private(set) lazy var documentFinder = DocumentFinder(editor: self)
     /// Attachments just replaced without an undo step (previews, refits): kept a moment, because TextKit 2 may still
     /// draw a line laid out with one, and it doesn't keep it alive (backlog 36).
     var retiredAttachments: [AnyObject] = []
@@ -118,8 +122,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, @preconc
         // Dropped and pasted images become pictures (saved as new media on the next save).
         textView.importsGraphics = true
         textView.allowsUndo = true
-        textView.usesFindBar = true
-        textView.isIncrementalSearchingEnabled = true
+        // The find bar is `documentFinder`'s, which also searches table cells.
+        textView.usesFindBar = false
         textView.isContinuousSpellCheckingEnabled = true
         textView.usesRuler = true
         textView.usesFontPanel = true
@@ -145,6 +149,16 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, @preconc
         self.textView = textView
         self.canvas = canvas
         self.scrollView = scrollView
+        documentFinder.finder.findBarContainer = scrollView
+        textView.documentFinder = documentFinder
+        // The find bar gives the keyboard back to the page when it closes: to the cell its match is in, if any.
+        textView.onBecomeFirstResponder = { [weak self] in
+            guard let self, let cell = self.cellEditor, NSApp.currentEvent?.type == .keyDown else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.cellEditor === cell else { return }
+                self.view.window?.makeFirstResponder(cell.textView)
+            }
+        }
         fallbackObserver = NotificationCenter.default.addObserver(
             forName: NSTextView.willSwitchToNSLayoutManagerNotification, object: textView, queue: .main
         ) { _ in
@@ -355,6 +369,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, @preconc
         changeInLength delta: Int
     ) {
         guard editedRange.location != NSNotFound else { return }
+        if editedMask.contains(.editedCharacters) { documentFinder.invalidate() }
         // Restyling (Undo of a style change, Update Style) changes headings too.
         scheduleOutlineUpdate()
         if pageIsDark, let layout = textView.textLayoutManager, let content = layout.textContentManager,
@@ -450,6 +465,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, @preconc
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
+        // A cell the find bar opened, and the caret moved to the body: done with the cell.
+        if !isShowingTable, let cell = cellEditor, view.window?.firstResponder !== cell.textView {
+            endCellEditing(keepingCaret: true)
+        }
         scheduleSelectionUpdate()
         onCaretMove?(textView.selectedRange().location)
     }

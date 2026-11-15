@@ -30,10 +30,21 @@ extension EditorViewController {
         return beginCellEditing(tableLocation: location, position: position, caretAt: point)
     }
 
+    /// Opens cell `position` without taking the keyboard (the find bar keeps it), or shows it in the cell editor
+    /// already open on its table.
+    func showCell(tableLocation: Int, position: TableModel.CellPosition) -> TableCellEditor? {
+        if let current = cellEditor, current.tableLocation == tableLocation {
+            if current.position != position { current.show(position) }
+            return current
+        }
+        guard beginCellEditing(tableLocation: tableLocation, position: position, focus: false) else { return nil }
+        return cellEditor
+    }
+
     @discardableResult
-    func beginCellEditing(tableLocation: Int, position: TableModel.CellPosition, caretAt point: NSPoint? = nil)
-        -> Bool
-    {
+    func beginCellEditing(
+        tableLocation: Int, position: TableModel.CellPosition, caretAt point: NSPoint? = nil, focus: Bool = true
+    ) -> Bool {
         if let current = cellEditor {
             guard current.tableLocation != tableLocation else {
                 return false
@@ -46,7 +57,7 @@ extension EditorViewController {
         cellEditor = editor
         textView.addSubview(editor.textView)
         editor.place()
-        view.window?.makeFirstResponder(editor.textView)
+        if focus { view.window?.makeFirstResponder(editor.textView) }
         if let point {
             let local = editor.textView.convert(point, from: textView)
             editor.textView.setSelectedRange(
@@ -78,12 +89,15 @@ extension EditorViewController {
 
     /// Leaves the cell being typed in: its table's changes become one undoable step. The caret goes to the table's
     /// start, after it (`caretAfterTable`), or to the end of the paragraph before it (`caretBeforeTable`).
-    func endCellEditing(caretAfterTable: Bool = false, caretBeforeTable: Bool = false) {
+    /// `keepingCaret`: the caret stays where it is.
+    func endCellEditing(caretAfterTable: Bool = false, caretBeforeTable: Bool = false, keepingCaret: Bool = false) {
         guard let editor = cellEditor else { return }
         cellEditor = nil
+        // The keyboard comes back to the page only from the cell (not from the find bar).
+        let hadKeyboard = view.window?.firstResponder === editor.textView
         editor.textView.removeFromSuperview()
         editor.finish()
-        if let found = table(at: editor.tableLocation) {
+        if !keepingCaret, let found = table(at: editor.tableLocation) {
             let caret =
                 if caretAfterTable {
                     min(NSMaxRange(found.range) + 1, textView.string.utf16.count)
@@ -94,7 +108,7 @@ extension EditorViewController {
                 }
             textView.setSelectedRange(NSRange(location: caret, length: 0))
         }
-        view.window?.makeFirstResponder(textView)
+        if hadKeyboard || !keepingCaret { view.window?.makeFirstResponder(textView) }
         scheduleSelectionUpdate()
     }
 
@@ -112,6 +126,8 @@ extension EditorViewController {
         }
         let whole = TableCellEditor.wholeRange(found.range, in: storage)
         retireAttachments(in: whole)
+        isShowingTable = true
+        defer { isShowingTable = false }
         withoutReconciling {
             storage.beginEditing()
             storage.replaceCharacters(in: whole, with: replacement)
@@ -136,5 +152,22 @@ extension NSTextView {
         }
         let origin = textContainerOrigin
         return rect?.offsetBy(dx: origin.x, dy: origin.y)
+    }
+
+    /// The rectangles of the text in `range`, in view coordinates (TextKit 2).
+    func textRects(for range: NSRange) -> [CGRect] {
+        guard let layout = textLayoutManager, let content = layout.textContentManager,
+            let start = content.location(content.documentRange.location, offsetBy: range.location),
+            let end = content.location(start, offsetBy: range.length),
+            let textRange = NSTextRange(location: start, end: end)
+        else { return [] }
+        var rects: [CGRect] = []
+        layout.ensureLayout(for: textRange)
+        layout.enumerateTextSegments(in: textRange, type: .standard, options: [.rangeNotRequired]) { _, frame, _, _ in
+            rects.append(frame)
+            return true
+        }
+        let origin = textContainerOrigin
+        return rects.map { $0.offsetBy(dx: origin.x, dy: origin.y) }
     }
 }

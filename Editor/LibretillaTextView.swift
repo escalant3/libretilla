@@ -124,9 +124,31 @@ final class LibretillaTextView: NSTextView {
         super.insertBacktab(sender)
     }
 
+    // MARK: Find (backlog 16)
+
+    /// The find bar's client, which searches table cells too.
+    weak var documentFinder: DocumentFinder?
+    /// The page took the keyboard (the find bar closing gives it back).
+    var onBecomeFirstResponder: (() -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        guard super.becomeFirstResponder() else { return false }
+        onBecomeFirstResponder?()
+        return true
+    }
+
+    override func performFindPanelAction(_ sender: Any?) {
+        if let documentFinder { documentFinder.perform(sender) } else { super.performFindPanelAction(sender) }
+    }
+
+    override func performTextFinderAction(_ sender: Any?) {
+        if let documentFinder { documentFinder.perform(sender) } else { super.performTextFinderAction(sender) }
+    }
+
     // MARK: Ruler
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        if let documentFinder, CellTextView.isFinderAction(item.action) { return documentFinder.validate(item) }
         if item.action == #selector(toggleRuler(_:)), let menuItem = item as? NSMenuItem {
             menuItem.title = isRulerVisible ? String(localized: "Hide Ruler") : String(localized: "Show Ruler")
         }
