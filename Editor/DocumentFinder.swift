@@ -50,6 +50,14 @@ final class DocumentFinder: NSObject, @preconcurrency NSTextFinderClient {
         joined = nil
     }
 
+    /// Whether `responder` is the find bar's (its search or replace field).
+    func isInFindBar(_ responder: NSResponder) -> Bool {
+        guard let bar = finder.findBarContainer?.findBarView else { return false }
+        // A field being typed in has the window's field editor as first responder; its delegate is the field.
+        let view = (responder as? NSText)?.delegate as? NSView ?? responder as? NSView
+        return view?.isDescendant(of: bar) ?? false
+    }
+
     /// The find bar's menu commands (Find…, Find Next, Use Selection for Find, Find and Replace…).
     func perform(_ sender: Any?) {
         guard let action = Self.action(sender) else { return }

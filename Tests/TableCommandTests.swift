@@ -461,4 +461,21 @@ final class TableCommandTests: XCTestCase {
         XCTAssertFalse(tv.string.contains("table"), "the body too")
         finder.performAction(.hideFindInterface)
     }
+
+    /// Find (⌘F) while typing in a cell: the find bar takes the keyboard and the cell stays open.
+    func testOpeningTheFindBarFromACellKeepsItOpen() throws {
+        try open("04-tables.docx")
+        tv.window?.orderFront(nil)
+        let cell = try editCell(1, 2)
+        XCTAssertTrue(tv.window?.makeFirstResponder(cell) ?? false)
+        let find = NSMenuItem(
+            title: "Find…", action: #selector(NSTextView.performFindPanelAction(_:)), keyEquivalent: "")
+        find.tag = Int(NSFindPanelAction.showFindPanel.rawValue)
+        cell.performFindPanelAction(find)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        let responder = try XCTUnwrap(tv.window?.firstResponder)
+        XCTAssertTrue(editor.documentFinder.isInFindBar(responder), "the find bar has the keyboard: \(responder)")
+        XCTAssertNotNil(editor.cellEditor, "the cell stays open")
+        editor.documentFinder.finder.performAction(.hideFindInterface)
+    }
 }

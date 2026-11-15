@@ -258,7 +258,9 @@ final class TableCellEditor: NSObject, NSTextViewDelegate, @preconcurrency NSTex
         guard !switching else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, let editor = self.editor, editor.cellEditor === self,
-                self.textView.window?.firstResponder !== self.textView
+                let responder = self.textView.window?.firstResponder, responder !== self.textView,
+                // The find bar takes the keyboard for a moment: the cell stays open (backlog 16).
+                !editor.documentFinder.isInFindBar(responder)
             else { return }
             editor.endCellEditing()
         }
