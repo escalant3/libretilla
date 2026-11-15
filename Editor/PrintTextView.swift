@@ -390,11 +390,13 @@ final class PrintTextView: NSTextView {
             guard let decorations else { return }
             // As in Word, the page's number (which can restart in a section) picks odd or even headers and footers.
             let page = decorations.pageNumber(op.currentPage)
-            let pages = decorations.totalPages ?? NSMaxRange(op.pageRange) - 1
+            let sectionPages = NSMaxRange(op.pageRange) - 1
+            let pages = decorations.totalPages ?? sectionPages
             for kind in HeadersFooters.Kind.allCases {
                 guard
                     let text = Self.decorationText(
-                        kind, page: page, of: pages, isFirstPage: op.currentPage == 1, decorations: decorations)
+                        kind, page: page, of: pages, sectionPages: sectionPages, isFirstPage: op.currentPage == 1,
+                        decorations: decorations)
                 else { continue }
                 let setup = decorations.setup
                 let options = Self.decorationOptions
@@ -438,10 +440,11 @@ final class PrintTextView: NSTextView {
         return (top, bottom)
     }
 
-    /// The header or footer text for page `page` of `pages`, or nil if the page has none. `isFirstPage`: whether
-    /// it's the first page of its section (by default, of the document).
+    /// The header or footer text for page `page` of `pages` (`sectionPages` in its section), or nil if the page
+    /// has none. `isFirstPage`: whether it's the first page of its section (by default, of the document).
     static func decorationText(
-        _ kind: HeadersFooters.Kind, page: Int, of pages: Int, isFirstPage: Bool? = nil, decorations: Decorations
+        _ kind: HeadersFooters.Kind, page: Int, of pages: Int, sectionPages: Int? = nil, isFirstPage: Bool? = nil,
+        decorations: Decorations
     ) -> NSAttributedString? {
         guard
             let story = decorations.headersFooters.story(
@@ -449,17 +452,19 @@ final class PrintTextView: NSTextView {
             !story.isEmpty
         else { return nil }
         return text(
-            of: story, page: page, of: pages, format: decorations.pageNumberFormat, bridge: decorations.bridge)
+            of: story, page: page, of: pages, sectionPages: sectionPages, format: decorations.pageNumberFormat,
+            bridge: decorations.bridge)
     }
 
-    /// A header or footer as printed on page `page` of `pages`.
+    /// A header or footer as printed on page `page` of `pages` (`sectionPages` in its section).
     static func text(
-        of story: HeadersFooters.Story, page: Int, of pages: Int, format: String? = nil, bridge: AttributedStringBridge
+        of story: HeadersFooters.Story, page: Int, of pages: Int, sectionPages: Int? = nil, format: String? = nil,
+        bridge: AttributedStringBridge
     ) -> NSAttributedString {
         let text = NSMutableAttributedString(
             attributedString: printable(
                 bridge.forStory(story).attributedString(
-                    for: story.printableBody(page: page, pages: pages, format: format))))
+                    for: story.printableBody(page: page, pages: pages, sectionPages: sectionPages, format: format))))
         // The last paragraph's terminator would add an empty line.
         if text.string.hasSuffix("\n") { text.deleteCharacters(in: NSRange(location: text.length - 1, length: 1)) }
         return text

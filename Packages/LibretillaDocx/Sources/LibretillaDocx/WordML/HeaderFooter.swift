@@ -1,21 +1,29 @@
 import AppKit
 
-/// A field in a header or footer that shows the page number (`PAGE`) or the number of pages (`NUMPAGES`,
-/// and `SECTIONPAGES`, which is the same while Libretilla treats the document as one section). Printing
-/// replaces the result Word stored with the real number.
+/// A field in a header or footer that shows the page number (`PAGE`), the number of pages in the document
+/// (`NUMPAGES`) or in the field's section (`SECTIONPAGES`). Printing replaces the result Word stored with the real
+/// number.
 public enum PageField: String, Sendable, Equatable {
     case page
     case pageCount
+    case sectionPageCount
 
     init?(instruction: String) {
         switch instruction.split(whereSeparator: \.isWhitespace).first?.uppercased() {
         case "PAGE": self = .page
-        case "NUMPAGES", "SECTIONPAGES": self = .pageCount
+        case "NUMPAGES": self = .pageCount
+        case "SECTIONPAGES": self = .sectionPageCount
         default: return nil
         }
     }
 
-    var instruction: String { self == .page ? "PAGE" : "NUMPAGES" }
+    var instruction: String {
+        switch self {
+        case .page: "PAGE"
+        case .pageCount: "NUMPAGES"
+        case .sectionPageCount: "SECTIONPAGES"
+        }
+    }
 
     /// The chip's label in the editor (English; the app translates it through `localizeLabel`).
     public var label: String { self == .page ? "Page number" : "Page count" }
@@ -79,15 +87,23 @@ public struct HeadersFooters: Sendable {
             }
         }
 
-        /// The story as printed on page `page` of `pages`: page fields show the real numbers (the page's in
-        /// `format`, a `w:pgNumType` format, decimal by default), and the content of block content controls (Word's
-        /// Page Number gallery wraps page numbers in one) shows as text.
-        public func printableBody(page: Int, pages: Int, format: String? = nil) -> DocumentBody {
+        /// The story as printed on page `page` of `pages` (`sectionPages` in its section, by default all of them):
+        /// page fields show the real numbers (the page's in `format`, a `w:pgNumType` format, decimal by default), and
+        /// the content of block content controls (Word's Page Number gallery wraps page numbers in one) shows as text.
+        public func printableBody(page: Int, pages: Int, sectionPages: Int? = nil, format: String? = nil)
+            -> DocumentBody
+        {
             func substituted(_ p: Paragraph) -> Paragraph {
                 var p = p
                 for (i, inline) in p.inlines.enumerated() {
                     guard case .opaque(var o) = inline, let field = o.pageField else { continue }
-                    o.display = .text(field == .page ? Numbering.format(page, format ?? "decimal") : String(pages))
+                    let value =
+                        switch field {
+                        case .page: Numbering.format(page, format ?? "decimal")
+                        case .pageCount: String(pages)
+                        case .sectionPageCount: String(sectionPages ?? pages)
+                        }
+                    o.display = .text(value)
                     p.inlines[i] = .opaque(o)
                 }
                 return p

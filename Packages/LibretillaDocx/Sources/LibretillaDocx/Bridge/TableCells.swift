@@ -84,10 +84,12 @@ extension AttributedStringBridge {
                     return nil
                 }
                 let insets = cell.textInsets
+                // Where the text is drawn (`w:vAlign`), so typing starts on it.
+                let shift = cell.isMerged ? 0 : cell.alignmentShift
                 let text = CGRect(
-                    x: cell.frame.minX + insets.left, y: cell.frame.minY + insets.top,
+                    x: cell.frame.minX + insets.left, y: cell.frame.minY + insets.top + shift,
                     width: max(1, cell.frame.width - insets.left - insets.right),
-                    height: max(1, cell.frame.height - insets.top - insets.bottom))
+                    height: max(1, cell.frame.height - insets.top - insets.bottom - shift))
                 return TableCellGeometry(
                     position: .init(row: r, cell: index), frame: cell.frame, textFrame: text, fill: cell.fill)
             }

@@ -30,7 +30,7 @@ tracked there, not here. Numbers are stable references; don't renumber when item
 - [x] 38. Page numbers in headers and footers ignore `w:pgNumType` (a section restarting its numbering, or
       numbering in roman numerals), and `SECTIONPAGES` shows the document's page count. *Done for `w:pgNumType`:
       sections restart or continue their numbering in their own format, and the page's number picks odd or even
-      headers, as in Word. `SECTIONPAGES` still shows the document's page count.*
+      headers, as in Word. `SECTIONPAGES` shows its section's page count.*
 - [x] 8. A header taller than the top margin overlaps the body instead of pushing it down. *Done: the tallest
       header (footer) of a section moves its top (bottom) margin, unless the margin is negative ("exactly").
       Word does it page by page; Libretilla per section.*
@@ -67,7 +67,7 @@ tracked there, not here. Numbers are stable references; don't renumber when item
       editor still shows a line per row, and such cells can't be edited, see 21).*
 - [x] 19. A vertically merged cell's text sits in its first row. *Done: it flows down its rows, which grow at
       the bottom if needed, as in Word; each row draws only its own lines. Cell vertical alignment (`w:vAlign`)
-      isn't read.*
+      places text at the top, centre or bottom of its cell (or merged rows), and the cell editor opens there.*
 - [x] 20. A table keeps its width after a page setup change until the document is reopened. *Done: tables
       are redrawn for the new text width (display only). Undoing an edit made before the change can bring back
       a table drawn at the old width until the next page setup change.*

@@ -128,6 +128,21 @@ import Testing
         #expect(printed(back.headersFooters.stories[key], page: 2, of: 7) == "Página 2 de 7")
     }
 
+    @Test func sectionPagesCountsTheSectionsPages() throws {
+        var story = HeadersFooters.newStory(.footer, styleId: nil)
+        guard case .paragraph(var p) = story.body.blocks[0] else { Issue.record("no paragraph"); return }
+        p.inlines = [
+            .opaque(OpaqueInline.newPageField(.page, runPropertiesXML: nil)), .run(Run(text: "/")),
+            .opaque(OpaqueInline.newPageField(.sectionPageCount, runPropertiesXML: nil)), .run(Run(text: "/")),
+            .opaque(OpaqueInline.newPageField(.pageCount, runPropertiesXML: nil)),
+        ]
+        story.body.blocks[0] = .paragraph(p)
+        #expect(story.printableBody(page: 5, pages: 9, sectionPages: 3).plainText == "5/3/9")
+        #expect(story.printableBody(page: 5, pages: 9).plainText == "5/9/9", "one section: the document's count")
+        #expect(PageField(instruction: " SECTIONPAGES \\* MERGEFORMAT ") == .sectionPageCount)
+        #expect(PageField(instruction: "NUMPAGES") == .pageCount)
+    }
+
     @Test func newHeaderAndFooterGetPartsAndReferences() throws {
         let original = try codec.read(try Corpus.data("01-plain.docx"))
         var doc = original

@@ -284,6 +284,33 @@ import Testing
         #expect(found.sorted() == words.sorted(), "each word once: \(text)")
     }
 
+    @Test func cellTextFollowsVerticalAlignment() throws {
+        let doc = try codec.read(try Corpus.data("04-tables.docx"))
+        func tc(_ text: String, _ vAlign: String?, merge: String? = nil) -> String {
+            let v = vAlign.map { "<w:vAlign w:val=\"\($0)\"/>" } ?? ""
+            let m = merge.map { $0.isEmpty ? "<w:vMerge/>" : "<w:vMerge w:val=\"\($0)\"/>" } ?? ""
+            return "<w:tc><w:tcPr><w:tcW w:w=\"1440\" w:type=\"dxa\"/>\(m)\(v)</w:tcPr>"
+                + "<w:p><w:r><w:t>\(text)</w:t></w:r></w:p></w:tc>"
+        }
+        let tall = "<w:trPr><w:trHeight w:val=\"1440\"/></w:trPr>"  // an inch
+        let xml =
+            #"<w:tbl xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:tblPr/>"#
+            + #"<w:tblGrid><w:gridCol w:w="1440"/><w:gridCol w:w="1440"/><w:gridCol w:w="1440"/></w:tblGrid>"#
+            + "<w:tr>\(tall)" + tc("top", nil) + tc("mid", "center") + tc("low", "bottom", merge: "restart") + "</w:tr>"
+            + "<w:tr>\(tall)" + tc("a", nil) + tc("b", nil) + tc("", nil, merge: "") + "</w:tr></w:tbl>"
+        let model = try model(Data(xml.utf8))
+        #expect(model.rows[0].cells.map(\.verticalAlignment) == [nil, "center", "bottom"])
+        let row = AttributedStringBridge(doc).tableLayout(model).rows[0]
+        #expect(row.height == 72)
+        let free = 72 - row.cells[0].textHeight
+        #expect(row.cells[0].alignmentShift == 0)
+        #expect(abs(row.cells[1].alignmentShift - free / 2) < 0.5)
+        // The bottom-aligned merged cell's text sits at the foot of its two rows: the first row shows none of it.
+        let merged = AttributedStringBridge(doc).tableLayout(model).rows.map { $0.cells[2] }
+        #expect(abs(merged[0].textOffset + (144 - merged[0].textHeight)) < 0.5)
+        #expect(abs(merged[1].textOffset - merged[0].textOffset - 72) < 0.5)
+    }
+
     // MARK: Nested tables (backlog 18)
 
     @Test func nestedTablesAreDrawnAsTables() throws {

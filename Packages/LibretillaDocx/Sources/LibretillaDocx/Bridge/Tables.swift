@@ -23,6 +23,14 @@ struct TableLayout {
         var isMerged = false
         /// The first grid column the cell covers.
         var gridStart = 0
+        /// The height the text needs, and where it sits in the room it has (`w:vAlign`): 0 top, ½ centre, 1 bottom.
+        var textHeight: CGFloat = 0
+        var verticalAlignment: CGFloat = 0
+
+        /// How far the text sits below the top inset (the free room below it, shared by `verticalAlignment`).
+        var alignmentShift: CGFloat {
+            max(0, (frame.height - textInsets.top - textInsets.bottom - textHeight) * verticalAlignment)
+        }
     }
 
     struct Row {
@@ -141,11 +149,13 @@ extension AttributedStringBridge {
                         cell, tableParagraph: tableParagraph, conditional: conditional,
                         width: max(1, w - marginLeft - marginRight))
                 let insets = NSEdgeInsets(top: marginTop, left: marginLeft, bottom: marginBottom, right: marginRight)
+                var textHeight: CGFloat = 0
                 if let text {
                     let bounds = text.boundingRect(
                         with: CGSize(width: max(1, w - marginLeft - marginRight), height: .greatestFiniteMagnitude),
                         options: [.usesLineFragmentOrigin, .usesFontLeading])
-                    let needed = ceil(bounds.height) + marginTop + marginBottom
+                    textHeight = ceil(bounds.height)
+                    let needed = textHeight + marginTop + marginBottom
                     // A merged cell's text fills its rows together; they grow below if it needs more room.
                     if mergesDown {
                         merges.append((r, cells.count, needed))
@@ -158,7 +168,8 @@ extension AttributedStringBridge {
                         frame: CGRect(x: x, y: 0, width: w, height: 0), text: text,
                         fill: (cell.fill ?? conditional.fill).flatMap(Self.color(hex:)), top: top, left: left,
                         bottom: bottom, right: right,
-                        textInsets: insets, gridStart: start))
+                        textInsets: insets, gridStart: start, textHeight: textHeight,
+                        verticalAlignment: Self.verticalAlignment(cell.verticalAlignment)))
             }
             // Empty rows still show one line; Word's row height rules apply on top.
             let (_, run) = styles.resolveParagraphStyle(nil)
@@ -206,12 +217,23 @@ extension AttributedStringBridge {
             for i in rows[last.row].cells.indices { rows[last.row].cells[i].frame.size.height = rows[last.row].height }
         }
         guard span.count > 1 else { return }
-        var offset: CGFloat = 0
+        // `w:vAlign` places the text in the merged rows' room together.
+        let room = span.reduce(0) { $0 + rows[$1.row].height }
+        var offset = -max(0, (room - merge.needed) * first.verticalAlignment)
         for (row, cell) in span {
             rows[row].cells[cell].text = first.text
             rows[row].cells[cell].textOffset = offset
             rows[row].cells[cell].isMerged = true
             offset += rows[row].height
+        }
+    }
+
+    /// Where `w:vAlign` puts a cell's text in its free room: 0 top, ½ centre, 1 bottom.
+    static func verticalAlignment(_ value: String?) -> CGFloat {
+        switch value {
+        case "center": 0.5
+        case "bottom": 1
+        default: 0
         }
     }
 
@@ -375,9 +397,11 @@ extension AttributedStringBridge {
                         drawLines(of: text, cell: cell, width: width)
                     } else {
                         let r = CGRect(
-                            x: cell.frame.minX + cell.textInsets.left, y: cell.frame.minY + cell.textInsets.top,
-                            width: width,
-                            height: max(1, cell.frame.height - cell.textInsets.top - cell.textInsets.bottom))
+                            x: cell.frame.minX + cell.textInsets.left,
+                            y: cell.frame.minY + cell.textInsets.top + cell.alignmentShift, width: width,
+                            height: max(
+                                1,
+                                cell.frame.height - cell.textInsets.top - cell.textInsets.bottom - cell.alignmentShift))
                         text.draw(with: r, options: [.usesLineFragmentOrigin, .usesFontLeading])
                     }
                 }

@@ -215,6 +215,8 @@ public struct TableModel: Sendable {
         public var verticalMerge: VerticalMerge
         /// Shading fill, hex `RRGGBB`.
         public var fill: String?
+        /// `w:vAlign`: `top`, `center` or `bottom`; nil for top.
+        public var verticalAlignment: String?
         public var borders: TableBorders
         public var paragraphs: [Paragraph]
         /// Text of content the cell holds besides paragraphs (nested tables, content controls), one line each.
@@ -356,6 +358,7 @@ public struct TableModel: Sendable {
             gridStart: gridStart,
             span: max(1, tcPr?.firstChild(named: "w:gridSpan")?.attribute("w:val").flatMap { Int($0) } ?? 1),
             verticalMerge: merge, fill: fill == "auto" ? nil : fill,
+            verticalAlignment: tcPr?.firstChild(named: "w:vAlign")?.attribute("w:val"),
             borders: TableBorders(tcPr?.firstChild(named: "w:tcBorders")), paragraphs: paragraphs, otherText: other,
             contents: contents,
             isEditable: editable, range: tc.range, contentRange: start..<tc.endTagRange.lowerBound,
