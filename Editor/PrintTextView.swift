@@ -44,6 +44,10 @@ final class PrintTextView: NSTextView {
     private var footnoteLines: [(bottom: CGFloat, note: NSAttributedString)] = []
     private var lineBottoms: [CGFloat] = []
     private var pageNotes: [Int: [NSAttributedString]] = [:]
+    /// The part of a note that didn't fit its page, by the top of the page it continues on, and the pages (by
+    /// top) whose notes start with such a part.
+    private var carriedNotes: [Int: [NSAttributedString]] = [:]
+    private var continuedNotePages: Set<Int> = []
     private var textWidth: CGFloat = 0
 
     convenience init(text: NSAttributedString, width: CGFloat) {
@@ -317,13 +321,75 @@ final class PrintTextView: NSTextView {
         // The bottom of the page's last line (the page may run past it, to the end of the text).
         func lastLine(_ bottom: CGFloat) -> CGFloat { lineBottoms.last { $0 <= bottom + 0.5 } ?? bottom }
         var bottom = newBottom.pointee
-        while lastLine(bottom) + notesHeight(notes(bottom)) > oldBottom + 0.5,
+        // A note continued from the page before takes its room first, as in Word.
+        let top = Int(oldTop.rounded())
+        let carried = carriedNotes[top] ?? []
+        while lastLine(bottom) + notesHeight(carried + notes(bottom)) > oldBottom + 0.5,
             let earlier = lineBottoms.last(where: { $0 < lastLine(bottom) - 0.5 && $0 > oldTop + 0.5 })
         {
             bottom = earlier
         }
         newBottom.pointee = bottom
-        pageNotes[Int(oldTop.rounded())] = notes(bottom)
+        // As in Word, a note that doesn't fit (its reference is the page's first line) continues on the next page.
+        // With the page down to its first line, a continued note gets what room the page's own notes leave.
+        var own = notes(bottom)
+        var room = oldBottom - lastLine(bottom) - Self.separatorRoom
+        var ownRest: [NSAttributedString] = []
+        if let last = own.last, notesHeight(own) > oldBottom - lastLine(bottom) + 0.5 {
+            let before = own.dropLast().reduce(0) { $0 + Self.height(of: $1, width: textWidth) }
+            let (head, tail) = Self.split(last, fitting: room - before, width: textWidth)
+            own.removeLast()
+            if let head { own.append(head) }
+            if let tail { ownRest = [tail] }
+        }
+        room -= own.reduce(0) { $0 + Self.height(of: $1, width: textWidth) }
+        var shown: [NSAttributedString] = []
+        var rest: [NSAttributedString] = []
+        for note in carried {
+            guard rest.isEmpty, ownRest.isEmpty else {
+                rest.append(note)
+                continue
+            }
+            let (head, tail) = Self.split(note, fitting: room, width: textWidth)
+            if let head {
+                shown.append(head)
+                room -= Self.height(of: head, width: textWidth)
+            }
+            if let tail { rest.append(tail) }
+        }
+        if shown.isEmpty { continuedNotePages.remove(top) } else { continuedNotePages.insert(top) }
+        pageNotes[top] = shown + own
+        carriedNotes[Int(bottom.rounded())] = rest + ownRest
+    }
+
+    /// The words of `note` that fit in `height`, and the rest (either may be nil). Measured as notes are drawn.
+    static func split(_ note: NSAttributedString, fitting height: CGFloat, width: CGFloat)
+        -> (NSAttributedString?, NSAttributedString?)
+    {
+        guard height > 0 else { return (nil, note) }
+        guard Self.height(of: note, width: width) > height + 0.5 else { return (note, nil) }
+        func fits(_ end: Int) -> Bool {
+            Self.height(of: note.attributedSubstring(from: NSRange(location: 0, length: end)), width: width)
+                <= height + 0.5
+        }
+        // The longest start that fits, then back to a word boundary.
+        var (low, high) = (0, note.length)
+        while low < high {
+            let mid = (low + high + 1) / 2
+            if fits(mid) { low = mid } else { high = mid - 1 }
+        }
+        let ns = note.string as NSString
+        var end = low
+        while end > 0, end < ns.length,
+            !CharacterSet.whitespacesAndNewlines.contains(Unicode.Scalar(ns.character(at: end - 1)) ?? " ")
+        {
+            end -= 1
+        }
+        guard end > 0 else { return (nil, note) }
+        var head = note.attributedSubstring(from: NSRange(location: 0, length: end))
+        // The head's last line break would add an empty line.
+        if head.string.hasSuffix("\n") { head = head.attributedSubstring(from: NSRange(location: 0, length: end - 1)) }
+        return (head, note.attributedSubstring(from: NSRange(location: end, length: ns.length - end)))
     }
 
     /// The height of a page's footnotes: the separator, then each note.
@@ -357,20 +423,50 @@ final class PrintTextView: NSTextView {
         let left = info.leftMargin
         // From the top of the page.
         var y = paper.height - info.bottomMargin - notesHeight(notes)
-        let rule = NSRect(x: left, y: y + 4, width: 144, height: 0.5)
+        // Word's continuation separator, above a note continued from the page before, spans the column.
+        let continued = continuedNotePages.contains(tops[op.currentPage - 1])
+        let rule = NSRect(x: left, y: y + 4, width: continued ? textWidth : 144, height: 0.5)
         NSColor.black.setFill()
         NSRect(x: rule.minX, y: flipped ? rule.minY : paper.height - rule.maxY, width: rule.width, height: rule.height)
             .fill()
         y += Self.separatorRoom
         for note in notes {
             let height = Self.height(of: note, width: textWidth)
-            // Drawn in a taller box: drawing clips a line that doesn't fit its box whole.
-            let box = height + 20
-            note.draw(
-                with: NSRect(x: left, y: flipped ? y : paper.height - y - box, width: textWidth, height: box),
-                options: Self.decorationOptions)
+            Self.draw(note, width: textWidth, at: CGPoint(x: left, y: y), paperHeight: paper.height, flipped: flipped)
             y += height
         }
+    }
+
+    /// Draws `text` with its top left corner at `origin` (from the paper's top left), as `height(of:)` measures it.
+    /// Drawing an attributed string directly can space some fonts' lines wider than measured while printing
+    /// (Calibri: three lines more over a page), which would push a long note past the bottom margin.
+    static func draw(
+        _ text: NSAttributedString, width: CGFloat, at origin: CGPoint, paperHeight: CGFloat, flipped: Bool
+    ) {
+        guard let context = NSGraphicsContext.current else { return }
+        let storage = NSTextStorage(attributedString: text)
+        let layout = NSLayoutManager()
+        layout.usesFontLeading = true
+        let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        let glyphs = layout.glyphRange(for: container)
+        let cg = context.cgContext
+        cg.saveGState()
+        NSGraphicsContext.saveGraphicsState()
+        defer {
+            NSGraphicsContext.restoreGraphicsState()
+            cg.restoreGState()
+        }
+        if !flipped {
+            // TextKit draws top down.
+            cg.translateBy(x: 0, y: paperHeight)
+            cg.scaleBy(x: 1, y: -1)
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: cg, flipped: true)
+        }
+        layout.drawBackground(forGlyphRange: glyphs, at: origin)
+        layout.drawGlyphs(forGlyphRange: glyphs, at: origin)
     }
 
     // MARK: Headers and footers
@@ -399,15 +495,13 @@ final class PrintTextView: NSTextView {
                         decorations: decorations)
                 else { continue }
                 let setup = decorations.setup
-                let options = Self.decorationOptions
                 let height = Self.height(of: text, width: setup.textWidth)
                 let distances = setup.headerFooterDistances
                 // From the top of the page.
                 let top = kind == .header ? distances.header : borderSize.height - distances.footer - height
-                let rect = NSRect(
-                    x: setup.margins.left, y: flipped ? top : borderSize.height - top - height,
-                    width: setup.textWidth, height: height)
-                text.draw(with: rect, options: options)
+                Self.draw(
+                    text, width: setup.textWidth, at: CGPoint(x: setup.margins.left, y: top),
+                    paperHeight: borderSize.height, flipped: flipped)
             }
         }
     }

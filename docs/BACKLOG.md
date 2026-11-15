@@ -90,8 +90,9 @@ tracked there, not here. Numbers are stable references; don't renumber when item
       RTF). *Done within one document (see 23).*
 - [ ] 24. Footnotes, comments, text boxes and equations are placeholder chips that can't be edited. *Partly
       done for print: footnotes print at the foot of their reference's page (pages end early to fit them), and
-      endnotes after the last paragraph, as in Word. A note too long for one page isn't continued on the next.
-      In the editor they're still chips.*
+      endnotes after the last paragraph, as in Word. A note too long for its page continues at the foot of the
+      next, first, under a full-width separator (only if a page follows: the last page doesn't grow one). In the
+      editor they're still chips.*
 
 ## Print and PDF
 

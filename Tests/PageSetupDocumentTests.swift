@@ -324,6 +324,42 @@ final class PageSetupDocumentTests: XCTestCase {
         XCTAssertTrue(pdf.page(at: last)?.string?.contains("The end.i Really.ii") == true)
     }
 
+    /// A footnote too long for its page continues at the foot of the next, above that page's own notes.
+    func testALongFootnoteContinuesOnTheNextPage() throws {
+        var package = try OPCPackage(data: try Data(contentsOf: Self.fixtures.appendingPathComponent("19-notes.docx")))
+        let words = (1...700).map { "lnw\($0)" }
+        let footnotes = String(decoding: try XCTUnwrap(package["word/footnotes.xml"]), as: UTF8.self)
+            .replacingOccurrences(of: "> Footnote 1. ", with: "> Footnote 1. " + words.joined(separator: " ") + " ")
+        package.setPart("word/footnotes.xml", data: Data(footnotes.utf8))
+        let url = scratch.appendingPathComponent("long-note.docx")
+        try package.serialized().write(to: url)
+        let doc = try LibretillaDocument(contentsOf: url, ofType: LibretillaDocument.docxType)
+        makeWindow(for: doc)
+        let pdf = try pdfPages(doc)
+        let text = (0..<pdf.pageCount).map { pdf.page(at: $0)?.string ?? "" }.joined(separator: " ")
+        let found = text.matches(of: try Regex("lnw[0-9]+")).map { String(text[$0.range]) }
+        XCTAssertEqual(found, words, "the whole note, once, in order")
+        let pages = (0..<pdf.pageCount).filter { pdf.page(at: $0)?.string?.contains("lnw") == true }
+        XCTAssertGreaterThan(pages.count, 1, "continued")
+        XCTAssertEqual(pages, Array(pages[0]...pages[pages.count - 1]), "on consecutive pages")
+        // Every page's body still ends above its notes.
+        for i in pages {
+            let page = try XCTUnwrap(pdf.page(at: i))
+            guard
+                let top = pdf.findString("lnw", withOptions: []).filter({ $0.pages.first == page })
+                    .map({ $0.bounds(for: page).maxY }).max()
+            else { continue }
+            let bottom =
+                pdf.findString("lnw", withOptions: []).filter({ $0.pages.first == page })
+                .map({ $0.bounds(for: page).minY }).min() ?? 0
+            XCTAssertGreaterThan(bottom, 72 - 4, "page \(i + 1): the note ends at the bottom margin")
+            for line in pdf.findString("Paragraph ", withOptions: []).filter({ $0.pages.first == page }) {
+                XCTAssertGreaterThan(line.bounds(for: page).minY, top, "page \(i + 1)")
+            }
+        }
+        doc.close()
+    }
+
     func testPDFUsesTheDocumentsPaperSize() throws {
         let a4 = try pdfPages(try open("07-header-footer.docx"))
         let a4Box = try XCTUnwrap(a4.page(at: 0)).bounds(for: .mediaBox)
