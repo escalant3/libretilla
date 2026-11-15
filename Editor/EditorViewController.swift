@@ -155,6 +155,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, @preconc
         textView.documentFinder = documentFinder
         textView.stylesProvider = { [weak self] in self?.bridge.styles ?? StyleSheet() }
         textView.adoptCopy = { [weak self] text, styles in self?.adoptingCopy(text, from: styles) }
+        textView.fitPaste = { [weak self] text, location in self?.fittingPaste(text, at: location) ?? text }
         // The find bar gives the keyboard back to the page when it closes: to the cell its match is in, if any.
         textView.onBecomeFirstResponder = { [weak self] in
             guard let self, let cell = self.cellEditor, NSApp.currentEvent?.type == .keyDown else { return }

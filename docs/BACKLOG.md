@@ -103,6 +103,10 @@ tracked there, not here. Numbers are stable references; don't renumber when item
       through RTF.*
 - [x] 34. Copied list items lose their markers until the list is renumbered (the marker attribute doesn't survive
       RTF). *Done within one document (see 23).*
+- [x] 44. Pasting words (no paragraph mark) into a paragraph gave it the copied text's paragraph formatting: a few
+      words pasted at the start of a heading turned it into a Normal paragraph, its text given direct formatting
+      to look the same. Found while testing 23. *Done: as in Word, the paragraph keeps its own formatting and the
+      pasted runs keep theirs.*
 - [ ] 24. Footnotes, comments, text boxes and equations are placeholder chips that can't be edited. *Partly
       done for print: footnotes print at the foot of their reference's page (pages end early to fit them), and
       endnotes after the last paragraph, as in Word. A note too long for its page continues at the foot of the

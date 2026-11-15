@@ -200,4 +200,19 @@ final class LinkCommandTests: XCTestCase {
         XCTAssertTrue(xml.contains("r:id=\"\(link.key)\""))
         _ = links
     }
+
+    /// Text pasted without a paragraph mark takes the paragraph it goes into: a heading stays a heading.
+    func testPastedWordsTakeTheParagraphTheyGoInto() throws {
+        try open("02-headings.docx")
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("libretilla-test-\(UUID())"))
+        defer { pasteboard.releaseGlobally() }
+        tv.setSelectedRange(try range(of: "Elit enim"))
+        XCTAssertTrue(tv.writeSelection(to: pasteboard, types: tv.writablePasteboardTypes))
+        tv.setSelectedRange(NSRange(location: try range(of: "Heading 2").location, length: 0))
+        XCTAssertTrue(tv.readSelection(from: pasteboard))
+        let xml = String(decoding: try XCTUnwrap(try saved().0.package["word/document.xml"]), as: UTF8.self)
+        XCTAssertTrue(
+            xml.contains(#"<w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Elit enimHeading 2</w:t>"#),
+            "still Heading 2, with no direct formatting: \(xml)")
+    }
 }

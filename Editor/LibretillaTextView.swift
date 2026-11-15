@@ -49,6 +49,8 @@ final class LibretillaTextView: NSTextView {
     var stylesProvider: (() -> StyleSheet)?
     /// Makes a copy from another document this one's, or nil to paste it as RTF (backlog 23).
     var adoptCopy: ((NSAttributedString, StyleSheet) -> NSAttributedString?)?
+    /// Gives text pasted at a location the paragraph formatting there, when it has no paragraph mark.
+    var fitPaste: ((NSAttributedString, Int) -> NSAttributedString)?
 
     final class WeakStorage {
         weak var storage: NSTextStorage?
@@ -84,6 +86,7 @@ final class LibretillaTextView: NSTextView {
             text = adopted
         }
         let range = selectedRange()
+        text = fitPaste?(text, range.location) ?? text
         guard shouldChangeText(in: range, replacementString: text.string) else { return false }
         textStorage?.replaceCharacters(in: range, with: text)
         didChangeText()

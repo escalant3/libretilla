@@ -71,4 +71,27 @@ extension EditorViewController {
         }
         return out
     }
+
+    /// Text pasted at `location` with no paragraph mark goes into the paragraph there, which keeps its own
+    /// formatting (style, alignment, list), as in Word; the pasted runs keep theirs and are drawn in it.
+    func fittingPaste(_ text: NSAttributedString, at location: Int) -> NSAttributedString {
+        guard let storage = textView.textStorage, storage.length > 0, text.length > 0,
+            !text.string.contains("\n")
+        else { return text }
+        let here = storage.attributes(at: min(location, storage.length - 1), effectiveRange: nil)
+        let out = NSMutableAttributedString(attributedString: text)
+        let all = NSRange(location: 0, length: out.length)
+        for key: NSAttributedString.Key in [
+            .libretillaParagraph, .libretillaParagraphFormat, .paragraphStyle, .libretillaPageBreakBefore,
+            .libretillaListMarker,
+        ] {
+            if let value = here[key] {
+                out.addAttribute(key, value: value, range: all)
+            } else {
+                out.removeAttribute(key, range: all)
+            }
+        }
+        bridge.restyle(out, paragraph: all)
+        return out
+    }
 }
