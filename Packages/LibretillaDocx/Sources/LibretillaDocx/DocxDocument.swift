@@ -47,7 +47,8 @@ public struct OOXMLCodec: DocxCodec {
         // Styles and lists only affect display; a damaged part shouldn't prevent opening. A part
         // that can't be parsed is never rewritten either (its sheet has no source bytes).
         let styles = (try? StyleSheet(styles: part(Self.stylesType), theme: part(Self.themeType))) ?? StyleSheet()
-        let numbering = (try? Numbering(xml: part(Self.numberingType))) ?? Numbering()
+        var numbering = (try? Numbering(xml: part(Self.numberingType))) ?? Numbering()
+        numbering.resolveStyleLinks(styles: styles)
         var doc = DocxDocument(package: package, mainPartName: main, body: body, styles: styles, numbering: numbering)
         doc.hyperlinkTargets = Dictionary(
             rels.filter { $0.type == Self.hyperlinkType && $0.isExternal }.map { ($0.id, $0.target) },

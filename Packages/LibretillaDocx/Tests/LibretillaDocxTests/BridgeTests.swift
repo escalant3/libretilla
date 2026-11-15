@@ -192,4 +192,23 @@ import Testing
         #expect(StyleSheet.outlineLevel(name: "Heading 10") == nil)
         #expect(StyleSheet.outlineLevel(name: "heading") == nil)
     }
+
+    @Test func customNamedHeadingsFallBackToOutlineLevel() throws {
+        // Pages names its first-level heading style "Heading" and marks it with w:outlineLvl 0 (backlog 42).
+        let (doc, _, _) = try load("12-pages.docx")
+        #expect(doc.styles.outlineLevel(ofParagraphStyle: "Heading") == 1)
+        #expect(doc.styles.outlineLevel(ofParagraphStyle: "Heading 2") == 2)
+        #expect(doc.styles.outlineLevel(ofParagraphStyle: "First Paragraph") == nil)
+    }
+
+    @Test func numStyleLinkTakesTheLinkedStylesLevels() throws {
+        // numId 2 → abstractNum 0, which only has w:numStyleLink "Imported Style 1" (backlog 43).
+        let (doc, _, _) = try load("12-pages.docx")
+        let level = try #require(doc.numbering.level(numId: 2, ilvl: 0))
+        #expect(level.format == "bullet")
+        #expect(doc.numbering.level(numId: 2, ilvl: 1) != nil)
+        var numbering = doc.numbering
+        _ = numbering.addList(.bullet)
+        #expect(numbering.level(numId: 2, ilvl: 0)?.format == "bullet", "adding a list keeps the linked levels")
+    }
 }

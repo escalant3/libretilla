@@ -20,6 +20,9 @@ public struct Numbering: Sendable {
 
     public struct AbstractNum: Sendable {
         public var levels: [Int: Level] = [:]
+        /// `w:numStyleLink`: the levels live in the abstract definition of this numbering style
+        /// (see `resolveStyleLinks`).
+        public var numStyleLink: String?
     }
 
     public struct Num: Sendable {
@@ -45,6 +48,7 @@ public struct Numbering: Sendable {
                 guard let i = l.attribute("w:ilvl").flatMap({ Int($0) }) else { continue }
                 abstract.levels[i] = Self.parseLevel(l)
             }
+            abstract.numStyleLink = a.firstChild(named: "w:numStyleLink")?.attribute("w:val")
             abstractNums[id] = abstract
         }
         for n in root.childElements(named: "w:num") {
@@ -76,6 +80,26 @@ public struct Numbering: Sendable {
         level.firstLine = p.firstLine
         level.font = RunProperties(l.firstChild(named: "w:rPr")).font
         return level
+    }
+
+    /// Gives definitions that only carry a `w:numStyleLink` (Pages' exports, Word's linked list styles)
+    /// the levels of the definition their numbering style points to, through the style's own `w:numPr`.
+    /// Display only: the source bytes are untouched.
+    public mutating func resolveStyleLinks(styles: StyleSheet) {
+        for (id, abstract) in abstractNums where abstract.levels.isEmpty && abstract.numStyleLink != nil {
+            var link = abstract.numStyleLink
+            var seen = Set<String>()
+            while let name = link, seen.insert(name).inserted {
+                guard let numId = styles.styles[name]?.paragraph.numId, let target = nums[numId],
+                    let linked = abstractNums[target.abstractId]
+                else { break }
+                if !linked.levels.isEmpty {
+                    abstractNums[id]?.levels = linked.levels
+                    break
+                }
+                link = linked.numStyleLink
+            }
+        }
     }
 
     public func level(numId: Int, ilvl: Int) -> Level? {
@@ -240,7 +264,12 @@ public struct Numbering: Sendable {
             return
         }
         bytes.insert(contentsOf: Data(element.utf8), at: at)
-        if let reparsed = try? Numbering(xml: bytes) { self = reparsed }
+        guard var reparsed = try? Numbering(xml: bytes) else { return }
+        // Levels borrowed through w:numStyleLink aren't in the bytes; keep them.
+        for (id, abstract) in reparsed.abstractNums where abstract.levels.isEmpty && abstract.numStyleLink != nil {
+            if let levels = abstractNums[id]?.levels { reparsed.abstractNums[id]?.levels = levels }
+        }
+        self = reparsed
     }
 
     static let emptyPart = Data(

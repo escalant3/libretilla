@@ -120,6 +120,10 @@ public struct StyleSheet: Sendable {
         for style in chain(id ?? defaultParagraphStyleId).reversed() where style.type == "paragraph" {
             if let level = Self.outlineLevel(name: style.name) { return level }
         }
+        // A style with a custom name (Pages' "Heading") can still carry `w:outlineLvl` (0-based, 9 = body text).
+        for style in chain(id ?? defaultParagraphStyleId).reversed() where style.type == "paragraph" {
+            if let level = style.paragraph.outlineLevel { return level < 9 ? level + 1 : nil }
+        }
         return nil
     }
 

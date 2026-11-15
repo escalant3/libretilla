@@ -90,6 +90,8 @@ public struct ParagraphProperties: Sendable, Equatable {
     /// Custom tab stops (`w:tabs`), in points; nil means inherit.
     public var tabs: [TabStop]?
     public var hasSectionBreak = false
+    /// `w:outlineLvl` (0-based; 9 is body text). Nil means inherit.
+    public var outlineLevel: Int?
     /// `w:pageBreakBefore`: the paragraph starts a new page. Nil means inherit.
     public var pageBreakBefore: Bool?
 
@@ -126,6 +128,7 @@ public struct ParagraphProperties: Sendable, Equatable {
             case "w:tabs":
                 tabs = e.childElements(named: "w:tab").compactMap(TabStop.init)
             case "w:sectPr": hasSectionBreak = true
+            case "w:outlineLvl": outlineLevel = e.attribute("w:val").flatMap { Int($0) }
             case "w:pageBreakBefore": pageBreakBefore = RunProperties.toggle(e)
             default: break
             }

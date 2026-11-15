@@ -117,6 +117,13 @@ tracked there, not here. Numbers are stable references; don't renumber when item
 - [ ] 30. Manual look at the colour well popover, the highlight menu and the font popup with uninstalled fonts.
 - [x] 35. List markers aren't recoloured on a dark page (they're drawn outside TextKit's rendering attributes).
       *Done: a marker takes the rendering colour of the text it gets its colour from.*
+- [x] 42. The outline sidebar and the VoiceOver headings rotor missed the "Introducción" heading of
+      `12-pages.docx`: Pages names that style `Heading`, and only the names `Title` and `heading 1`–`heading 9` were
+      recognized. *Done: when no style in the chain has a heading name, `w:outlineLvl` (0 → level 1, 9 = body
+      text) decides.*
+- [x] 43. The bulleted lists of `12-pages.docx` showed no markers: their `w:abstractNum` has no levels, only
+      `<w:numStyleLink w:val="Imported Style 1"/>`. *Done: such definitions take the levels of the definition the
+      numbering style's own `w:numPr` points to (display only; adding a list keeps them).*
 
 ## Infrastructure
 
