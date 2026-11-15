@@ -170,6 +170,8 @@ public enum Inline: Sendable {
     case run(Run)
     /// A link holding only plain runs.
     case hyperlink(Hyperlink)
+    /// A text content control holding only plain runs (backlog 22).
+    case contentControl(ContentControl)
     /// Paragraph content Libretilla doesn't model yet (hyperlinks, fields, drawings, bookmarks,
     /// tracked changes, inline content controls, …), kept verbatim.
     case opaque(OpaqueInline)
@@ -179,6 +181,8 @@ public enum Inline: Sendable {
             self = .run(run)
         } else if e.name == "w:hyperlink", let link = Hyperlink(parsing: e, in: doc) {
             self = .hyperlink(link)
+        } else if e.name == "w:sdt", let control = ContentControl(parsing: e, in: doc) {
+            self = .contentControl(control)
         } else {
             self = .opaque(OpaqueInline(parsing: e, in: doc))
         }
@@ -188,6 +192,7 @@ public enum Inline: Sendable {
         switch self {
         case .run(let r): r.text
         case .hyperlink(let l): l.text
+        case .contentControl(let c): c.text
         case .opaque(let o): o.visibleText
         }
     }
@@ -196,6 +201,7 @@ public enum Inline: Sendable {
         switch self {
         case .run(let r): r.serialized()
         case .hyperlink(let l): l.serialized()
+        case .contentControl(let c): c.serialized()
         case .opaque(let o): o.xml
         }
     }

@@ -127,4 +127,31 @@ final class LinkCommandTests: XCTestCase {
         XCTAssertTrue(editor.textView(tv, clickedOnLink: URL(string: "https://example.com")!, at: at))
         XCTAssertEqual(tv.selectedRange(), NSRange(location: at, length: 0))
     }
+
+    // MARK: Content controls (backlog 22)
+
+    /// Typing over a form's placeholder (selected, as a click in Word selects it) fills the control.
+    func testTypingFillsAContentControlsPlaceholder() throws {
+        var package = try OPCPackage(data: try Data(contentsOf: Self.fixtures.appendingPathComponent("01-plain.docx")))
+        let control =
+            #"<w:p><w:r><w:t xml:space="preserve">Name: </w:t></w:r><w:sdt><w:sdtPr><w:id w:val="42"/>"#
+            + #"<w:showingPlcHdr/><w:text/></w:sdtPr><w:sdtContent><w:r><w:t>Enter a name.</w:t></w:r>"#
+            + "</w:sdtContent></w:sdt><w:r><w:t>!</w:t></w:r></w:p>"
+        let xml = String(decoding: try XCTUnwrap(package["word/document.xml"]), as: UTF8.self)
+            .replacingOccurrences(of: "<w:body>", with: "<w:body>" + control)
+        package.setPart("word/document.xml", data: Data(xml.utf8))
+        let url = scratch.appendingPathComponent("form.docx")
+        try package.serialized().write(to: url)
+        doc = try LibretillaDocument(contentsOf: url, ofType: LibretillaDocument.docxType)
+        makeWindow(for: doc)
+
+        tv.setSelectedRange(try range(of: "Enter a name."))
+        tv.insertText("Ada", replacementRange: tv.selectedRange())
+        tv.insertText(" Lovelace", replacementRange: tv.selectedRange())
+        let saved = String(decoding: try XCTUnwrap(try saved().0.package["word/document.xml"]), as: UTF8.self)
+        XCTAssertTrue(
+            saved.contains(
+                #"<w:sdt><w:sdtPr><w:id w:val="42"/><w:text/></w:sdtPr><w:sdtContent><w:r><w:t>Ada Lovelace</w:t>"#
+                    + "</w:r></w:sdtContent></w:sdt><w:r><w:t>!</w:t>"), saved)
+    }
 }

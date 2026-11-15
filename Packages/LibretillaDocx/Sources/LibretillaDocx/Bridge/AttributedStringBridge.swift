@@ -113,6 +113,9 @@ public struct AttributedStringBridge: Sendable {
                 var extra: [NSAttributedString.Key: Any] = [.libretillaHyperlink: box]
                 if let url = box.url { extra[.link] = url }
                 for r in link.runs { appendRun(r, extra: extra) }
+            case .contentControl(let control):
+                let box = ContentControlBox(control)
+                for r in control.runs { appendRun(r, extra: [.libretillaContentControl: box]) }
             case .opaque(let o):
                 let resolved = styles.resolveRun(paragraphStyle: p.properties.styleId, direct: o.displayProperties)
                 var attrs = characterAttributes(resolved)
@@ -320,8 +323,9 @@ public struct AttributedStringBridge: Sendable {
             p.propertiesXML = nil
         }
         var inlines: [Inline] = []
-        // The box of each `.hyperlink` in `inlines`, in order.
+        // The box of each `.hyperlink` (`.contentControl`) in `inlines`, in order.
         var linkBoxes: [HyperlinkBox] = []
+        var controlBoxes: [ContentControlBox] = []
         let ns = text.string as NSString
 
         text.enumerateAttributes(in: range, options: []) { attrs, r, _ in
@@ -377,7 +381,27 @@ public struct AttributedStringBridge: Sendable {
                 let props = Self.runProperties(fromDisplay: attrs)
                 run = Run(text: plain, properties: props, propertiesXML: props.xml())
             }
-            if let box = attrs[.libretillaHyperlink] as? HyperlinkBox {
+            if let box = attrs[.libretillaContentControl] as? ContentControlBox,
+                // Text of a control split by other text: only its first part stays the control (one w:id).
+                Self.continues(box, inlines: inlines, boxes: controlBoxes)
+                    || !controlBoxes.contains(where: { $0 === box })
+            {
+                // Consecutive text of one control is one w:sdt, as for links.
+                if Self.continues(box, inlines: inlines, boxes: controlBoxes),
+                    case .contentControl(var control) = inlines.last
+                {
+                    var runs = [Inline.run(control.runs.last!)]
+                    control.runs.removeLast()
+                    Self.appendRun(&runs, run)
+                    control.runs += runs.compactMap { if case .run(let r) = $0 { r } else { nil } }
+                    inlines[inlines.count - 1] = .contentControl(control)
+                } else {
+                    var control = box.control
+                    control.runs = [run]
+                    inlines.append(.contentControl(control))
+                    controlBoxes.append(box)
+                }
+            } else if let box = attrs[.libretillaHyperlink] as? HyperlinkBox {
                 // Consecutive text of one link is one w:hyperlink; its runs are compared on the way out.
                 if case .hyperlink(var link) = inlines.last, linkBoxes.last.map({ $0 === box }) == true {
                     var runs = [Inline.run(link.runs.last!)]
@@ -395,15 +419,27 @@ public struct AttributedStringBridge: Sendable {
                 Self.appendRun(&inlines, run)
             }
         }
-        // A link whose runs didn't change keeps its source bytes.
-        var k = 0
+        // A link (control) whose runs didn't change keeps its source bytes.
+        var (k, c) = (0, 0)
         for (i, inline) in inlines.enumerated() {
-            guard case .hyperlink(let link) = inline else { continue }
-            inlines[i] = .hyperlink(linkBoxes[k].link.with(runs: link.runs))
-            k += 1
+            switch inline {
+            case .hyperlink(let link):
+                inlines[i] = .hyperlink(linkBoxes[k].link.with(runs: link.runs))
+                k += 1
+            case .contentControl(let control):
+                inlines[i] = .contentControl(controlBoxes[c].control.with(runs: control.runs))
+                c += 1
+            default: continue
+            }
         }
         p.inlines = inlines
         return p
+    }
+
+    /// Whether the last inline is the content control `box` stands for.
+    static func continues(_ box: ContentControlBox, inlines: [Inline], boxes: [ContentControlBox]) -> Bool {
+        guard case .contentControl = inlines.last else { return false }
+        return boxes.last === box
     }
 
     /// Merges adjacent runs with identical formatting (display attributes split attribute runs).

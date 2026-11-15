@@ -85,3 +85,26 @@ extension AttributedStringBridge {
         return out
     }
 }
+
+// Typing into text content controls (backlog 22).
+
+extension AttributedStringBridge {
+    /// The content control text typed at `selection` goes into: the one holding the selection, or the one the caret
+    /// is inside or at the end of (as in Word; at its start, text goes before it).
+    public static func contentControl(forTypingAt selection: NSRange, in text: NSAttributedString)
+        -> ContentControlBox?
+    {
+        if selection.length > 0 {
+            guard selection.location < text.length else { return nil }
+            var range = NSRange()
+            let box =
+                text.attribute(
+                    .libretillaContentControl, at: selection.location, longestEffectiveRange: &range,
+                    in: NSRange(location: 0, length: text.length)) as? ContentControlBox
+            return box != nil && NSMaxRange(selection) <= NSMaxRange(range) ? box : nil
+        }
+        guard selection.location > 0, selection.location <= text.length else { return nil }
+        return text.attribute(.libretillaContentControl, at: selection.location - 1, effectiveRange: nil)
+            as? ContentControlBox
+    }
+}

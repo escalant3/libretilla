@@ -524,6 +524,12 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, @preconc
             attrs[.libretillaHyperlink] = link.box
             if let url = link.box.url { attrs[.link] = url }
         }
+        // Typing in a text content control (or over its selected text, or at its end) stays in it (backlog 22).
+        if let storage = textView.textStorage,
+            let control = AttributedStringBridge.contentControl(forTypingAt: textView.selectedRange(), in: storage)
+        {
+            attrs[.libretillaContentControl] = control
+        }
         return attrs
     }
 

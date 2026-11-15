@@ -82,7 +82,10 @@ tracked there, not here. Numbers are stable references; don't renumber when item
 - [ ] 22. Text inside fields and content controls can't be reformatted. Links containing fields, bookmarks or
       tracked changes stay opaque. *Partly done: fields, content controls, such links and tracked insertions
       can be reformatted, whole (bold, font, colour, … on every run inside; nothing else in their XML changes).
-      Their text still can't be edited, and part of one can't be formatted on its own.*
+      Text content controls (plain or rich text, of plain runs, not bound to a custom XML part nor locked) are typed
+      into like any text: typing over the placeholder replaces it (`w:showingPlcHdr` and the grey style go), and
+      their properties are kept byte for byte. Fields and other controls still can't be edited, and part of one
+      can't be formatted on its own.*
 - [x] 23. Copy and paste inside Libretilla goes through RTF, so pasted formats are derived from their look, and
       links and objects paste as plain text. *Done within one document, for text and pictures: the paste keeps
       the Word paragraph and run formats, styles, links and list numbering (new paragraphs and links; bookmarks

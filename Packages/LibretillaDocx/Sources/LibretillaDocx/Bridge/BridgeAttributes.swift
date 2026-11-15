@@ -22,6 +22,9 @@ extension NSAttributedString.Key {
     /// `HyperlinkBox` on the text of a link Libretilla models (a `w:hyperlink` of plain runs). Characters with
     /// the same box are saved as one `w:hyperlink`. `.link` carries its URL for display and clicking.
     public static let libretillaHyperlink = NSAttributedString.Key("libretilla.hyperlink")
+    /// `ContentControlBox` on the text of a text content control (backlog 22). Characters with the same box are
+    /// saved as one `w:sdt`.
+    public static let libretillaContentControl = NSAttributedString.Key("libretilla.contentControl")
     /// `true` on the object character standing for a page break (`U+000C` in a run). Printing starts a new
     /// page after it and doesn't draw its chip.
     public static let libretillaPageBreak = NSAttributedString.Key("libretilla.pageBreak")
@@ -33,7 +36,7 @@ extension NSAttributedString.Key {
     /// Attributes that must not be inherited by newly typed text (`NSTextView.typingAttributes`).
     public static let libretillaNonInheritable: [NSAttributedString.Key] = [
         .libretillaOpaque, .libretillaMarkers, .libretillaBlock, .libretillaPageBreak, .libretillaHyperlink,
-        .libretillaPageBreakBefore, .attachment, .link,
+        .libretillaContentControl, .libretillaPageBreakBefore, .attachment, .link,
     ]
 }
 
@@ -122,6 +125,11 @@ public final class HyperlinkBox: NSObject, @unchecked Sendable {
     }
 }
 
+public final class ContentControlBox: NSObject, @unchecked Sendable {
+    public let control: ContentControl
+    public init(_ control: ContentControl) { self.control = control }
+}
+
 public final class MarkerBox: NSObject, @unchecked Sendable {
     public let markers: [OpaqueInline]
     init(_ markers: [OpaqueInline]) { self.markers = markers }
@@ -144,6 +152,7 @@ struct Span: Equatable {
     var opaque: ObjectIdentifier?
     var markers: ObjectIdentifier?
     var hyperlink: ObjectIdentifier?
+    var contentControl: ObjectIdentifier?
 
     static func signature(of text: NSAttributedString, in range: NSRange) -> [Span] {
         var spans: [Span] = []
@@ -154,13 +163,14 @@ struct Span: Equatable {
                     run: (attrs[.libretillaRun] as AnyObject?).map(ObjectIdentifier.init),
                     opaque: (attrs[.libretillaOpaque] as AnyObject?).map(ObjectIdentifier.init),
                     markers: (attrs[.libretillaMarkers] as AnyObject?).map(ObjectIdentifier.init),
-                    hyperlink: (attrs[.libretillaHyperlink] as AnyObject?).map(ObjectIdentifier.init)))
+                    hyperlink: (attrs[.libretillaHyperlink] as AnyObject?).map(ObjectIdentifier.init),
+                    contentControl: (attrs[.libretillaContentControl] as AnyObject?).map(ObjectIdentifier.init)))
         }
         // enumerateAttributes splits on any attribute (fonts, colours…); merge spans with equal identities.
         var merged: [Span] = []
         for s in spans {
             if var last = merged.last, last.run == s.run, last.opaque == s.opaque, last.markers == s.markers,
-                last.hyperlink == s.hyperlink
+                last.hyperlink == s.hyperlink, last.contentControl == s.contentControl
             {
                 last.length += s.length
                 merged[merged.count - 1] = last

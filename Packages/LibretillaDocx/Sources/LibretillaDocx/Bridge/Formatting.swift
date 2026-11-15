@@ -836,6 +836,8 @@ extension AttributedStringBridge {
             links[ObjectIdentifier(box)] = copy
             out.addAttribute(.libretillaHyperlink, value: copy, range: range)
         }
+        // A content control's text pastes as plain text (its w:id must stay unique).
+        out.removeAttribute(.libretillaContentControl, range: all)
         return out
     }
 }
