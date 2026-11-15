@@ -36,8 +36,8 @@ public struct ImageReference: Sendable, Equatable {
 
 /// Where a floating picture (`wp:anchor`, ECMA-376 Part 1, §20.4.2.3) goes, for the cases Libretilla lays out: placed
 /// from its paragraph (or line) vertically and from the column (or margins) horizontally, with text wrapping on
-/// its sides (square, tight, through) or above and below it. Pictures behind or in front of the text, or placed
-/// from the page, stay inline.
+/// its sides (square, tight, through) or above and below it, or none (behind or in front of the text). Pictures
+/// placed from the page stay inline.
 public struct FloatingPlacement: Sendable, Equatable {
     public enum Horizontal: Sendable, Equatable {
         case left, center, right
@@ -49,6 +49,8 @@ public struct FloatingPlacement: Sendable, Equatable {
         case sides(String)
         /// Text above and below only.
         case topAndBottom
+        /// No wrapping: the picture is drawn behind the text (`behind`) or in front of it.
+        case none(behind: Bool)
     }
     public var horizontal: Horizontal
     /// Below the top of its paragraph (or of its line, `fromLine`), in points.
@@ -68,7 +70,7 @@ public struct FloatingPlacement: Sendable, Equatable {
         func points(_ v: String?) -> CGFloat? {
             v.flatMap(Double.init).map { CGFloat($0) / ImageReference.emuPerPoint }
         }
-        guard e.attribute("behindDoc") != "1", e.attribute("simplePos") != "1",
+        guard e.attribute("simplePos") != "1",
             let h = e.firstChild(named: "wp:positionH"), let v = e.firstChild(named: "wp:positionV"),
             ["column", "margin"].contains(h.attribute("relativeFrom") ?? ""),
             ["paragraph", "line"].contains(v.attribute("relativeFrom") ?? "")
@@ -92,6 +94,8 @@ public struct FloatingPlacement: Sendable, Equatable {
             wrap = .sides(side == "bothSides" ? "both" : side)
         } else if e.firstChild(named: "wp:wrapTopAndBottom") != nil {
             wrap = .topAndBottom
+        } else if e.firstChild(named: "wp:wrapNone") != nil {
+            wrap = .none(behind: e.attribute("behindDoc") == "1")
         } else {
             return nil
         }
@@ -117,6 +121,8 @@ public struct FloatingPlacement: Sendable, Equatable {
             x: picture.minX - distance.left, y: picture.minY - distance.top,
             width: size.width + distance.left + distance.right, height: size.height + distance.top + distance.bottom)
         switch wrap {
+        case .none:
+            exclusion = .null
         case .topAndBottom:
             exclusion.origin.x = 0
             exclusion.size.width = width

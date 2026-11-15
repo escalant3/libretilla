@@ -47,12 +47,20 @@ import Testing
         #expect(placements[0]?.wrap == .sides("both"))
         #expect(placements[1]?.horizontal == .offset(72))
         #expect(placements[2]?.wrap == .topAndBottom)
-        #expect(placements[3] == nil, "behind the text: shown inline")
+        #expect(placements[3]?.wrap == .none(behind: true), "behind the text")
     }
 
     @Test func textWrapsAroundFloatingPictures() throws {
         let (view, layout) = try laidOut()
-        #expect(layout.placed.count == 3)
+        #expect(layout.placed.count == 4)
+        // Behind the text: placed, but text runs over it.
+        let behind = layout.placed[3]
+        #expect(!behind.wraps && !behind.isInFront)
+        #expect(abs(behind.frame.minX) < 0.5)
+        #expect(
+            lines(view).contains {
+                $0.minX < behind.frame.maxX && $0.midY > behind.frame.minY && $0.midY < behind.frame.maxY
+            })
         let right = layout.placed[0].frame
         #expect(abs(right.maxX - 468) < 0.5 && abs(right.width - 96) < 0.5, "on the right: \(right)")
         let beside = lines(view).filter { $0.midY > right.minY && $0.midY < right.maxY }

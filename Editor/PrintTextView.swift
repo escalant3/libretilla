@@ -134,6 +134,7 @@ final class PrintTextView: NSTextView {
     private func drawLines(in rect: NSRect) {
         guard let layout = textLayoutManager, let context = NSGraphicsContext.current?.cgContext else { return }
         let origin = textContainerOrigin
+        drawFloatingPictures(in: rect, front: false)
         layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) {
             fragment in
             let frame = fragment.layoutFragmentFrame.offsetBy(dx: origin.x, dy: origin.y)
@@ -147,8 +148,14 @@ final class PrintTextView: NSTextView {
             }
             return true
         }
-        // Each floating picture on the page its top is on (pages end above one that wouldn't fit).
-        for picture in floatingPictures.placed {
+        drawFloatingPictures(in: rect, front: true)
+    }
+
+    /// Draws the floating pictures behind the text (`front` false) or in front of it, each on the page its top is
+    /// on (pages end above one text wraps around that wouldn't fit).
+    private func drawFloatingPictures(in rect: NSRect, front: Bool) {
+        let origin = textContainerOrigin
+        for picture in floatingPictures.placed where picture.isInFront == front {
             let frame = picture.frame.offsetBy(dx: origin.x, dy: origin.y)
             guard frame.minY >= rect.minY - 0.5, frame.minY < rect.maxY else { continue }
             picture.box.image.draw(
@@ -334,7 +341,7 @@ final class PrintTextView: NSTextView {
         if let bottom = [afterBreak, beforeParagraph].compactMap({ $0 }).min() { newBottom.pointee = bottom }
         // A floating picture that would run past the page's end starts the next page, with the lines beside it.
         let origin = textContainerOrigin
-        if let top = floatingPictures.placed.map({ $0.frame.offsetBy(dx: origin.x, dy: origin.y) })
+        if let top = floatingPictures.placed.filter(\.wraps).map({ $0.frame.offsetBy(dx: origin.x, dy: origin.y) })
             .filter({ $0.minY > oldTop + 0.5 && $0.minY < newBottom.pointee && $0.maxY > newBottom.pointee + 0.5 })
             .map(\.minY).min()
         {

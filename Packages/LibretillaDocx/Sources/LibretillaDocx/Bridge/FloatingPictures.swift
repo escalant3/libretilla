@@ -12,6 +12,13 @@ public final class FloatingPictureLayout {
         public let location: Int
         public let frame: CGRect
         public let box: FloatingPictureBox
+
+        /// Drawn over the text (no wrapping, not behind it).
+        public var isInFront: Bool { box.placement.wrap == .none(behind: false) }
+        /// Text wraps around it.
+        public var wraps: Bool {
+            if case .none = box.placement.wrap { false } else { true }
+        }
     }
 
     public private(set) var placed: [Placed] = []
@@ -59,7 +66,7 @@ public final class FloatingPictureLayout {
                 else { continue }
                 let frames = box.placement.frames(size: box.size, top: top, columnWidth: width)
                 result.append(Placed(location: location, frame: frames.picture, box: box))
-                exclusions.append(frames.exclusion)
+                if !frames.exclusion.isNull { exclusions.append(frames.exclusion) }
             }
             let current = container.exclusionPaths.map(\.bounds)
             if current.count == exclusions.count, zip(current, exclusions).allSatisfy({ Self.same($0, $1) }) { break }
@@ -98,9 +105,10 @@ public final class FloatingPictureLayout {
             && abs(a.height - b.height) < 0.5
     }
 
-    /// Draws the pictures that meet `rect` (view coordinates) in a view whose text container starts at `origin`.
-    public func draw(in rect: CGRect, origin: CGPoint) {
-        for p in placed {
+    /// Draws the pictures that meet `rect` (view coordinates) in a view whose text container starts at `origin`:
+    /// those behind the text, those in front of it, or all of them (`front` nil).
+    public func draw(in rect: CGRect, origin: CGPoint, front: Bool? = nil) {
+        for p in placed where front == nil || p.isInFront == front {
             let frame = p.frame.offsetBy(dx: origin.x, dy: origin.y)
             guard frame.intersects(rect) else { continue }
             p.box.image.draw(

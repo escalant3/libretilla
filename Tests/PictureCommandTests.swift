@@ -243,7 +243,7 @@ final class PictureCommandTests: XCTestCase {
     func testFloatingPicturesSitBesideTheirParagraphs() throws {
         let editor = try openFloating()
         let placed = tv.floatingPictures.placed
-        XCTAssertEqual(placed.count, 3, "square, tight and top-and-bottom; the one behind the text is inline")
+        XCTAssertEqual(placed.count, 4, "square, tight, top-and-bottom, and behind the text")
         let origin = tv.textContainerOrigin
         let right = try XCTUnwrap(placed.first).frame.offsetBy(dx: origin.x, dy: origin.y)
         XCTAssertEqual(right.maxX, tv.bounds.width, accuracy: 1, "against the right edge of the column")
