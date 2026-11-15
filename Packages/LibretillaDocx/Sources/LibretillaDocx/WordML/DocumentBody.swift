@@ -340,6 +340,10 @@ public struct OpaqueInline: Sendable {
         guard case .object(let label) = display, image == nil else { return nil }
         switch label {
         case "Comment": return ""
+        case "Equation":
+            guard let root = (try? RawXML.Document(data: xml, part: kind))?.root else { return nil }
+            let text = Equation.linearText(root)
+            return text.isEmpty ? nil : text
         case "Text box":
             // The content is in the first w:txbxContent (Word writes a VML copy as a fallback).
             guard let root = (try? RawXML.Document(data: xml, part: kind))?.root,

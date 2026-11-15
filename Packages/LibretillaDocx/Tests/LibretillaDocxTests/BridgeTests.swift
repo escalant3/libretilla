@@ -210,6 +210,36 @@ import Testing
         #expect(body.serialized() == Data(xml.utf8), "the XML is untouched")
     }
 
+    @Test func equationsPrintAsLinearText() throws {
+        func linear(_ math: String) throws -> String {
+            let xml =
+                #"<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" "#
+                + #"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"# + math + "</m:oMath>"
+            return Equation.linearText(try RawXML.Document(data: Data(xml.utf8)).root)
+        }
+        func r(_ t: String) -> String { "<m:r><w:rPr/><m:t>\(t)</m:t></m:r>" }
+        #expect(try linear(r("E=m") + "<m:sSup><m:e>\(r("c"))</m:e><m:sup>\(r("2"))</m:sup></m:sSup>") == "E=mc^2")
+        let quadratic =
+            r("x=") + "<m:f><m:fPr><m:ctrlPr/></m:fPr><m:num>" + r("−b±")
+            + "<m:rad><m:radPr><m:degHide m:val=\"1\"/></m:radPr><m:deg/><m:e>"
+            + "<m:sSup><m:e>\(r("b"))</m:e><m:sup>\(r("2"))</m:sup></m:sSup>\(r("−4ac"))</m:e></m:rad>"
+            + "</m:num><m:den>\(r("2a"))</m:den></m:f>"
+        #expect(try linear(quadratic) == "x=(−b±√(b^2−4ac))/(2a)")
+        let sum =
+            #"<m:nary><m:naryPr><m:chr m:val="∑"/></m:naryPr><m:sub>"# + r("i=1") + "</m:sub><m:sup>" + r("n")
+            + "</m:sup><m:e>" + r("i") + "</m:e></m:nary>"
+        #expect(try linear(sum) == "∑_(i=1)^n i")
+        #expect(try linear(#"<m:d><m:e>\#(r("a"))</m:e><m:e>\#(r("b"))</m:e></m:d>"#) == "(a|b)")
+        // The fixture's equation, as printing shows it.
+        let (doc, _, _) = try load("10-word-features.docx")
+        let equation = doc.body.blocks.lazy.compactMap { block -> OpaqueInline? in
+            guard case .paragraph(let p) = block else { return nil }
+            return p.inlines.lazy.compactMap { if case .opaque(let o) = $0, o.kind == "m:oMath" { o } else { nil } }
+                .first
+        }.first
+        #expect(equation?.printedText == "E=mc^2")
+    }
+
     @Test func customNamedHeadingsFallBackToOutlineLevel() throws {
         // Pages names its first-level heading style "Heading" and marks it with w:outlineLvl 0 (backlog 42).
         let (doc, _, _) = try load("12-pages.docx")

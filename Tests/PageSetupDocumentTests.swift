@@ -279,6 +279,7 @@ final class PageSetupDocumentTests: XCTestCase {
             text.contains("Floating text box with square wrapping. Consequat"), "the text box's text, on its own line")
         XCTAssertFalse(text.contains("Comment"), "no comment chip")
         XCTAssertTrue(text.contains("Block-level content control."), "the content control's paragraphs")
+        XCTAssertTrue(text.contains("E=mc^2"), "the equation, as linear text: \(text)")
         XCTAssertEqual(PrintTextView.lowerRoman(14), "xiv")
     }
 
