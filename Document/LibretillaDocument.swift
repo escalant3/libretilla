@@ -247,6 +247,16 @@ final class LibretillaDocument: NSDocument {
         return id
     }
 
+    /// The id to use here for style `id` of another document's `source` (pasted text, backlog 23): the style of the
+    /// same name, or a copy of its definition. Nil if it can't be had.
+    func importStyle(_ id: String, from source: StyleSheet) -> String? {
+        guard var doc = base else { return nil }
+        if let mine = doc.styles.styles[id], mine.name == source.styles[id]?.name { return id }
+        guard let new = doc.styles.ensureStyle(id, from: source) else { return nil }
+        base = doc
+        return new
+    }
+
     /// A new list instance in `numbering.xml`.
     func addList(_ kind: Numbering.ListKind) -> Int? {
         guard var doc = base else { return nil }

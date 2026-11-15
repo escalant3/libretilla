@@ -95,8 +95,10 @@ tracked there, not here. Numbers are stable references; don't renumber when item
 - [x] 23. Copy and paste inside Libretilla goes through RTF, so pasted formats are derived from their look, and
       links and objects paste as plain text. *Done within one document, for text and pictures: the paste keeps
       the Word paragraph and run formats, styles, links and list numbering (new paragraphs and links; bookmarks
-      and comment ranges stay put). Copies with fields, tables or chips, and pastes into another document, still
-      go through RTF.*
+      and comment ranges stay put). A paste into another Libretilla document keeps them too: the styles used are
+      copied in (or the ones of the same name there), and links get their own relationships. Copies with
+      fields, tables, chips, pictures or list items, and pastes into another document of the last two, still go
+      through RTF.*
 - [x] 34. Copied list items lose their markers until the list is renumbered (the marker attribute doesn't survive
       RTF). *Done within one document (see 23).*
 - [ ] 24. Footnotes, comments, text boxes and equations are placeholder chips that can't be edited. *Partly

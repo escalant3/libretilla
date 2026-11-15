@@ -152,6 +152,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, @preconc
         self.scrollView = scrollView
         documentFinder.finder.findBarContainer = scrollView
         textView.documentFinder = documentFinder
+        textView.stylesProvider = { [weak self] in self?.bridge.styles ?? StyleSheet() }
+        textView.adoptCopy = { [weak self] text, styles in self?.adoptingCopy(text, from: styles) }
         // The find bar gives the keyboard back to the page when it closes: to the cell its match is in, if any.
         textView.onBecomeFirstResponder = { [weak self] in
             guard let self, let cell = self.cellEditor, NSApp.currentEvent?.type == .keyDown else { return }

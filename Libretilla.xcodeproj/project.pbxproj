@@ -63,6 +63,7 @@
 		CC4DDAEEE2EAA046AE9802B0 /* LocalizationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCD086425A16E674FF83850C /* LocalizationTests.swift */; };
 		D3C09A8A50D5DD26C0B54C1C /* Credits.rtf in Resources */ = {isa = PBXBuildFile; fileRef = 00FEAD00FE14DEAC2B647921 /* Credits.rtf */; };
 		D4850E42B00B800124198887 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 697B3326EEE48C402ABE0847 /* main.swift */; };
+		D98681D0EDD83C5FBDD10DD5 /* EditorViewController+Paste.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7968AE5717917E3B494B4645 /* EditorViewController+Paste.swift */; };
 		DD0977FCDDFC8846BF85F941 /* AppIcon.svg in Resources */ = {isa = PBXBuildFile; fileRef = 142C68A49BF5037C951AE6E3 /* AppIcon.svg */; };
 		E25AB5A5AFB4AE56BA388FDA /* ChipLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0EF28C05B4D50BBC5D2F52 /* ChipLabels.swift */; };
 		E70125F2083E8D106CF3D2EE /* EditorViewController+Links.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04946CA1A0392C64484121A1 /* EditorViewController+Links.swift */; };
@@ -119,6 +120,7 @@
 		66C283BB1015590B837D2E5E /* EditorViewController+Paragraph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorViewController+Paragraph.swift"; sourceTree = "<group>"; };
 		697B3326EEE48C402ABE0847 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		7039964F40AF4DA8B69B350D /* EditorViewController+Formatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorViewController+Formatting.swift"; sourceTree = "<group>"; };
+		7968AE5717917E3B494B4645 /* EditorViewController+Paste.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorViewController+Paste.swift"; sourceTree = "<group>"; };
 		7FABA4F36BF7F4479E14F964 /* DocumentFinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentFinder.swift; sourceTree = "<group>"; };
 		80B5D15043E73883EF1C49BA /* PolishTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolishTests.swift; sourceTree = "<group>"; };
 		8B423A9C2D611D5DD9824546 /* ZoomTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomTests.swift; sourceTree = "<group>"; };
@@ -256,6 +258,7 @@
 				04946CA1A0392C64484121A1 /* EditorViewController+Links.swift */,
 				300FA2B7DDA478AA37F9A71D /* EditorViewController+Margins.swift */,
 				66C283BB1015590B837D2E5E /* EditorViewController+Paragraph.swift */,
+				7968AE5717917E3B494B4645 /* EditorViewController+Paste.swift */,
 				14857363B1D8D9B1DAC58F34 /* EditorViewController+Pictures.swift */,
 				B7A5873750D581FE19B1FEA6 /* EditorViewController+TableCells.swift */,
 				F05D4198353F4FD42382BD86 /* EditorViewController+Tables.swift */,
@@ -471,6 +474,7 @@
 				E70125F2083E8D106CF3D2EE /* EditorViewController+Links.swift in Sources */,
 				7AACAB5CA70B42C68CE24855 /* EditorViewController+Margins.swift in Sources */,
 				4C1DC4C24DA1E97044B4BC20 /* EditorViewController+Paragraph.swift in Sources */,
+				D98681D0EDD83C5FBDD10DD5 /* EditorViewController+Paste.swift in Sources */,
 				5777B317B5C45194FD887D43 /* EditorViewController+Pictures.swift in Sources */,
 				AF0BD76D51C9B96577D7C913 /* EditorViewController+TableCells.swift in Sources */,
 				550D01DBB137B0DA766656DF /* EditorViewController+Tables.swift in Sources */,

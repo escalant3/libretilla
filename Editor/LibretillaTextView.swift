@@ -44,7 +44,11 @@ final class LibretillaTextView: NSTextView {
     /// A private pasteboard type: a token naming the copy kept in `clipboard`.
     static let fragmentType = NSPasteboard.PasteboardType("app.libretilla.fragment")
     /// The last copy with its Word formatting, the token that names it, and the text it was copied from.
-    private static var clipboard: (token: String, source: WeakStorage, text: NSAttributedString)?
+    private static var clipboard: (token: String, source: WeakStorage, text: NSAttributedString, styles: StyleSheet?)?
+    /// The document's styles, kept with a copy (a paste into another document copies in the ones it uses).
+    var stylesProvider: (() -> StyleSheet)?
+    /// Makes a copy from another document this one's, or nil to paste it as RTF (backlog 23).
+    var adoptCopy: ((NSAttributedString, StyleSheet) -> NSAttributedString?)?
 
     final class WeakStorage {
         weak var storage: NSTextStorage?
@@ -63,16 +67,22 @@ final class LibretillaTextView: NSTextView {
         let token = UUID().uuidString
         pboard.addTypes([Self.fragmentType], owner: nil)
         pboard.setString(token, forType: Self.fragmentType)
-        Self.clipboard = (token, WeakStorage(storage), copy)
+        Self.clipboard = (token, WeakStorage(storage), copy, stylesProvider?())
         return true
     }
 
     override func readSelection(from pboard: NSPasteboard) -> Bool {
         guard let clip = Self.clipboard, pboard.string(forType: Self.fragmentType) == clip.token,
-            clip.source.storage === textStorage,
             // A fresh copy for each paste: its links are new ones again.
-            let text = AttributedStringBridge.internalCopy(of: clip.text)
+            var text = AttributedStringBridge.internalCopy(of: clip.text)
         else { return super.readSelection(from: pboard) }
+        if clip.source.storage !== textStorage {
+            // From another document: its styles copied in, unless it holds what only RTF can bring over.
+            guard let styles = clip.styles, let adopted = adoptCopy?(text, styles) else {
+                return super.readSelection(from: pboard)
+            }
+            text = adopted
+        }
         let range = selectedRange()
         guard shouldChangeText(in: range, replacementString: text.string) else { return false }
         textStorage?.replaceCharacters(in: range, with: text)

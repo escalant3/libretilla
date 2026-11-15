@@ -154,4 +154,50 @@ final class LinkCommandTests: XCTestCase {
                 #"<w:sdt><w:sdtPr><w:id w:val="42"/><w:text/></w:sdtPr><w:sdtContent><w:r><w:t>Ada Lovelace</w:t>"#
                     + "</w:r></w:sdtContent></w:sdt><w:r><w:t>!</w:t>"), saved)
     }
+
+    // MARK: Pasting into another document (backlog 23)
+
+    func testPastingIntoAnotherDocumentKeepsWordFormatting() throws {
+        func opened(_ fixture: String) throws -> LibretillaDocument {
+            let url = scratch.appendingPathComponent(fixture)
+            try FileManager.default.copyItem(at: Self.fixtures.appendingPathComponent(fixture), to: url)
+            let doc = try LibretillaDocument(contentsOf: url, ofType: LibretillaDocument.docxType)
+            makeWindow(for: doc)
+            return doc
+        }
+        let source = try opened("02-headings.docx")
+        let links = try opened("06-hyperlinks.docx")
+        try open("12-pages.docx")  // Pages' styles: "Heading 2" has another id, no "Quote"
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("libretilla-test-\(UUID())"))
+        defer { pasteboard.releaseGlobally() }
+        func copy(_ text: String, from doc: LibretillaDocument) throws {
+            let view = try XCTUnwrap(doc.editor?.textView)
+            let r = (view.string as NSString).range(of: text)
+            XCTAssertNotEqual(r.location, NSNotFound)
+            view.setSelectedRange(r)
+            pasteboard.clearContents()
+            XCTAssertTrue(view.writeSelection(to: pasteboard, types: view.writablePasteboardTypes))
+        }
+        func paste(at location: Int = 0) {
+            tv.setSelectedRange(NSRange(location: location, length: 0))
+            XCTAssertTrue(tv.readSelection(from: pasteboard))
+        }
+        try copy("Heading 2\n", from: source)
+        paste()
+        try copy("To be, or not to be, that is the question.\n", from: source)
+        paste()
+        try copy("example.com", from: links)
+        paste(at: (tv.string as NSString).length - 1)
+        let (saved, data) = try saved()
+        let package = try OPCPackage(data: data)
+        let xml = String(decoding: try XCTUnwrap(package["word/document.xml"]), as: UTF8.self)
+        XCTAssertTrue(
+            xml.contains(#"<w:pStyle w:val="Heading 2"/></w:pPr><w:r><w:t>Heading 2</w:t>"#), "Pages' own heading 2")
+        XCTAssertTrue(xml.contains(#"<w:pStyle w:val="Quote"/>"#), "the quote style, copied in")
+        XCTAssertNotNil(saved.styles.styleId(named: "Quote"))
+        let link = try XCTUnwrap(
+            saved.hyperlinkTargets.first { $0.value == "https://example.com/" }, "the link's own relationship")
+        XCTAssertTrue(xml.contains("r:id=\"\(link.key)\""))
+        _ = links
+    }
 }
