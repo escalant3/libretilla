@@ -63,6 +63,13 @@ final class HeaderFooterSheet {
     private static func textView(
         _ kind: HeadersFooters.Kind, bridge: AttributedStringBridge, delegate: StoryDelegate
     ) -> NSTextView {
+        storyTextView(
+            label: kind == .header ? String(localized: "Header") : String(localized: "Footer"), bridge: bridge,
+            delegate: delegate)
+    }
+
+    /// A text view for a story (a header, footer or note) laid out as the page's text column.
+    static func storyTextView(label: String, bridge: AttributedStringBridge, delegate: StoryDelegate) -> NSTextView {
         let tv = PlainPasteTextView(usingTextLayoutManager: true)
         tv.textLayoutManager?.delegate = ListMarkerLayout.shared
         // The page is white, as in the editor's default; text colours are the document's.
@@ -83,7 +90,7 @@ final class HeaderFooterSheet {
         tv.autoresizingMask = [.width]
         tv.delegate = delegate
         tv.textStorage?.delegate = delegate
-        tv.setAccessibilityLabel(kind == .header ? String(localized: "Header") : String(localized: "Footer"))
+        tv.setAccessibilityLabel(label)
         return tv
     }
 
@@ -185,7 +192,7 @@ final class HeaderFooterSheet {
 }
 
 /// Keeps the header and footer's Word formatting in step with their text, as the editor does for the body.
-private final class StoryDelegate: NSObject, NSTextViewDelegate, NSTextStorageDelegate {
+final class StoryDelegate: NSObject, NSTextViewDelegate, NSTextStorageDelegate {
     let bridge: AttributedStringBridge
     /// While a slot loads, storage edits are the bridge's own.
     var isLoading = false
@@ -272,7 +279,7 @@ private struct HeaderFooterView: View {
 }
 
 /// One of the sheet's text views, in a bordered scroll view.
-private struct StoryEditor: NSViewRepresentable {
+struct StoryEditor: NSViewRepresentable {
     let textView: NSTextView
 
     func makeNSView(context: Context) -> NSScrollView {

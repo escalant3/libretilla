@@ -421,6 +421,39 @@ final class PageSetupDocumentTests: XCTestCase {
         doc.close()
     }
 
+    /// Backlog 24: double-clicking a footnote's number edits the note; printing and saving show the change.
+    func testEditingAFootnote() throws {
+        let doc = try open("19-notes.docx")
+        let editor = try XCTUnwrap(doc.editor)
+        let storage = try XCTUnwrap(editor.textView.textStorage)
+        var reference: Int?
+        storage.enumerateAttribute(.libretillaOpaque, in: NSRange(location: 0, length: storage.length)) { v, r, stop in
+            if (v as? OpaqueInlineBox)?.inline.noteId == "2" {
+                reference = r.location
+                stop.pointee = true
+            }
+        }
+        let at = try XCTUnwrap(reference)
+        XCTAssertTrue(editor.textView(editor.textView, doubleClickedAt: at, on: at), "the note's sheet opens")
+        let sheet = try XCTUnwrap(editor.noteEditor)
+        defer { if let w = editor.view.window, let s = w.attachedSheet { w.endSheet(s) } }
+        let tv = sheet.textView
+        let r = (tv.string as NSString).range(of: "Footnote 2.")
+        XCTAssertNotEqual(r.location, NSNotFound, tv.string)
+        tv.setSelectedRange(r)
+        tv.insertText("Second note.", replacementRange: r)
+        sheet.done()
+        // One undoable step (NSDocument counts it as an edit when the event's undo group closes).
+        XCTAssertEqual(doc.undoManager?.undoActionName, String(localized: "Typing"))
+        let written = try saved(doc)
+        XCTAssertTrue(written.notes.story(.footnote, id: "2")?.body.plainText.contains("Second note.") ?? false)
+        let pdf = try pdfPages(doc)
+        XCTAssertNotNil(pdf.findString("Second note.", withOptions: []).first, "printed")
+        doc.undoManager?.undo()
+        XCTAssertTrue(try saved(doc).notes.story(.footnote, id: "2")?.body.plainText.contains("Footnote 2.") ?? false)
+        doc.close()
+    }
+
     func testPDFUsesTheDocumentsPaperSize() throws {
         let a4 = try pdfPages(try open("07-header-footer.docx"))
         let a4Box = try XCTUnwrap(a4.page(at: 0)).bounds(for: .mediaBox)

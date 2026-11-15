@@ -27,6 +27,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, @preconc
     /// draw a line laid out with one, and it doesn't keep it alive (backlog 36).
     var retiredAttachments: [AnyObject] = []
     var headerFooterEditor: HeaderFooterSheet?
+    var noteEditor: NoteSheet?
     var marginsEditor: MarginsSheet?
     var paragraphEditor: ParagraphSheet?
 

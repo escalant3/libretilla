@@ -1,15 +1,31 @@
 import Foundation
 
-/// The document's footnotes and endnotes (`word/footnotes.xml`, `word/endnotes.xml`), by `w:id`, read for printing
-/// (backlog 24). Libretilla doesn't edit them: their parts are written back as they are.
+/// The document's footnotes and endnotes (`word/footnotes.xml`, `word/endnotes.xml`), by `w:id`, for printing and
+/// editing (backlog 24). A save rewrites only the notes whose text changed; everything else in their parts keeps its
+/// bytes.
 public struct Notes: Sendable {
     public var footnotes: [String: HeadersFooters.Story] = [:]
     public var endnotes: [String: HeadersFooters.Story] = [:]
+    /// Each kind's part, and each note's body as read (to tell which changed).
+    var parts: [OpaqueInline.NoteKind: String] = [:]
+    var originals: [OpaqueInline.NoteKind: [String: Data]] = [:]
 
     public init() {}
 
     public func story(_ kind: OpaqueInline.NoteKind, id: String) -> HeadersFooters.Story? {
         kind == .footnote ? footnotes[id] : endnotes[id]
+    }
+
+    /// Replaces a note's text (its `w:id` and kind stay).
+    public mutating func setStory(_ story: HeadersFooters.Story, _ kind: OpaqueInline.NoteKind, id: String) {
+        if kind == .footnote { footnotes[id] = story } else { endnotes[id] = story }
+    }
+
+    /// The notes of `kind` whose text changed since they were read.
+    func changed(_ kind: OpaqueInline.NoteKind) -> [String: HeadersFooters.Story] {
+        (kind == .footnote ? footnotes : endnotes).filter { id, story in
+            story.body.serialized() != originals[kind]?[id]
+        }
     }
 }
 
@@ -48,9 +64,37 @@ extension OOXMLCodec {
                 xml.append(Data("</w:ftr>".utf8))
                 guard let body = try? DocumentBody(data: xml, part: name), body.readOnlyReason == nil else { continue }
                 let story = HeadersFooters.Story(partName: nil, body: body)
-                if element == "w:footnote" { notes.footnotes[id] = story } else { notes.endnotes[id] = story }
+                let kind: OpaqueInline.NoteKind = element == "w:footnote" ? .footnote : .endnote
+                notes.setStory(story, kind, id: id)
+                notes.parts[kind] = name
+                notes.originals[kind, default: [:]][id] = body.serialized()
             }
         }
         return notes
+    }
+
+    /// Writes the notes whose text changed back into their parts, between their own tags.
+    static func writeNotes(_ notes: Notes, package: inout OPCPackage) {
+        for (kind, element) in [(OpaqueInline.NoteKind.footnote, "w:footnote"), (.endnote, "w:endnote")] {
+            let changed = notes.changed(kind)
+            guard !changed.isEmpty, let name = notes.parts[kind], let data = package[name] else { continue }
+            var bytes = Data([UInt8](data))
+            guard let doc = try? RawXML.Document(data: bytes, part: name) else { continue }
+            var edits: [(Range<Int>, Data)] = []
+            for note in doc.root.childElements(named: element) {
+                guard let id = note.attribute("w:id"), let story = changed[id], !note.endTagRange.isEmpty else {
+                    continue
+                }
+                // The story's body without the stand-in root it was parsed in.
+                let whole = story.body.serialized()
+                let inner = whole.subdata(
+                    in: story.body.prefix.count..<(whole.count - story.body.suffix.count))
+                edits.append((note.startTagRange.upperBound..<note.endTagRange.lowerBound, inner))
+            }
+            for (range, inner) in edits.sorted(by: { $0.0.lowerBound > $1.0.lowerBound }) {
+                bytes.replaceSubrange(range, with: inner)
+            }
+            package.setPart(name, data: bytes)
+        }
     }
 }

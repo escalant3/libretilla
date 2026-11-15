@@ -440,6 +440,7 @@ extension EditorViewController: NSMenuItemValidation, LibretillaTextViewDelegate
             openPictureFormatter(at: hit)
             return true
         }
+        if let hit, openNoteEditor(at: hit) { return true }
         guard let found = table(at: index) else { return false }
         openTableEditor(found)
         return true

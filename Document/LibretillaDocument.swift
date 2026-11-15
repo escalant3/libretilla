@@ -335,6 +335,23 @@ final class LibretillaDocument: NSDocument {
         undoManager?.setActionName(actionName)
     }
 
+    /// Footnotes and endnotes, by kind and `w:id`.
+    var notes: Notes { base?.notes ?? Notes() }
+
+    /// Replaces a note's text, undoably (backlog 24). The next save rewrites only that note.
+    func setNote(
+        _ story: HeadersFooters.Story, _ kind: OpaqueInline.NoteKind, id: String,
+        actionName: String = String(localized: "Typing")
+    ) {
+        guard var doc = base, let old = doc.notes.story(kind, id: id) else { return }
+        doc.notes.setStory(story, kind, id: id)
+        base = doc
+        undoManager?.registerUndo(withTarget: self) { target in
+            MainActor.assumeIsolated { target.setNote(old, kind, id: id, actionName: actionName) }
+        }
+        undoManager?.setActionName(actionName)
+    }
+
     /// Printer choice, scaling and other settings from the last Page Setup or Print sheet.
     private var printSettings = NSPrintInfo.shared.copy() as! NSPrintInfo
 

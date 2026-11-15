@@ -16,7 +16,7 @@ public struct DocxDocument: Sendable {
     /// The headers and footers the last section uses. Edited stories are written back to their parts; new ones
     /// get a part and a reference in the final `w:sectPr` when saving.
     public var headersFooters = HeadersFooters()
-    /// Footnotes and endnotes, for printing; never written (their parts keep their bytes).
+    /// Footnotes and endnotes, for printing and editing (only the notes edited are written).
     public var notes = Notes()
 
     /// Why the document must open read-only, if it must.
@@ -70,6 +70,7 @@ public struct OOXMLCodec: DocxCodec {
         try Self.writeHeadersFooters(
             document.headersFooters, body: &body, package: &package, main: document.mainPartName)
         package.setPart(document.mainPartName, data: body.serialized())
+        Self.writeNotes(document.notes, package: &package)
         if let xml = document.styles.stylesXML {
             try package.setRelatedPart(
                 of: document.mainPartName, type: Self.stylesType, contentType: Self.stylesContentType,

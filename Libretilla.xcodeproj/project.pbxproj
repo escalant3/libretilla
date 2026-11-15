@@ -18,6 +18,7 @@
 		10153E635E31DD4C72DAE194 /* ZoomTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B423A9C2D611D5DD9824546 /* ZoomTests.swift */; };
 		1211AC31E2B4D5F83D020C3A /* SaveStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F691CB328A8C8A0EEC8D84B /* SaveStatus.swift */; };
 		1271B0FB0DD475973FF3DE31 /* TableEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C932A78A870CCFADCA7CE3A0 /* TableEditorSheet.swift */; };
+		12A470BCC2B6837310C681E8 /* NoteSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9D031EC0A38911E6AEDAF16 /* NoteSheet.swift */; };
 		1B6F2B0425D58FA3A1FDBDDB /* DocumentWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 076C34620687B5EF853F523F /* DocumentWindowController.swift */; };
 		22F46CAC1AEA6A4F9C9D7FE1 /* PictureCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2864D61A43B5853A47E7059D /* PictureCommandTests.swift */; };
 		230F799BD3376A6139500087 /* LibretillaTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F354D24E15ADC3B3A9B409B2 /* LibretillaTextView.swift */; };
@@ -66,6 +67,7 @@
 		D98681D0EDD83C5FBDD10DD5 /* EditorViewController+Paste.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7968AE5717917E3B494B4645 /* EditorViewController+Paste.swift */; };
 		DD0977FCDDFC8846BF85F941 /* AppIcon.svg in Resources */ = {isa = PBXBuildFile; fileRef = 142C68A49BF5037C951AE6E3 /* AppIcon.svg */; };
 		E25AB5A5AFB4AE56BA388FDA /* ChipLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0EF28C05B4D50BBC5D2F52 /* ChipLabels.swift */; };
+		E664A8B2B63186E1C36DE31F /* EditorViewController+Notes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D32A35C1C5B0C43D7BE22AE /* EditorViewController+Notes.swift */; };
 		E70125F2083E8D106CF3D2EE /* EditorViewController+Links.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04946CA1A0392C64484121A1 /* EditorViewController+Links.swift */; };
 		E9AF36DE23E4AD6870A45925 /* EditorViewController+HeaderFooter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E3D002A7D65B04D65D836E4 /* EditorViewController+HeaderFooter.swift */; };
 		EC8AF2F8C44DB20BCA791EC5 /* NarrowWindowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28401617AE95724FB376F7A1 /* NarrowWindowTests.swift */; };
@@ -125,6 +127,7 @@
 		80B5D15043E73883EF1C49BA /* PolishTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolishTests.swift; sourceTree = "<group>"; };
 		8B423A9C2D611D5DD9824546 /* ZoomTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomTests.swift; sourceTree = "<group>"; };
 		8CADCFF3C7359CBF29DD03E3 /* HeaderFooterDocumentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeaderFooterDocumentTests.swift; sourceTree = "<group>"; };
+		8D32A35C1C5B0C43D7BE22AE /* EditorViewController+Notes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorViewController+Notes.swift"; sourceTree = "<group>"; };
 		8D595AD1849A99513505DA43 /* FormattingUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormattingUITests.swift; sourceTree = "<group>"; };
 		90D61E896E4D8C4DF5B0BA5B /* FormattingCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormattingCommandTests.swift; sourceTree = "<group>"; };
 		96A3ADE5C01027AF83420172 /* PolishUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolishUITests.swift; sourceTree = "<group>"; };
@@ -153,6 +156,7 @@
 		E64EDB73F09E8A0229A49B81 /* EditorViewController+Insert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorViewController+Insert.swift"; sourceTree = "<group>"; };
 		E7177A30E8F421E0EE6AF44D /* FormatBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormatBar.swift; sourceTree = "<group>"; };
 		E938312476816FC5636CC08B /* TableCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TableCommandTests.swift; sourceTree = "<group>"; };
+		E9D031EC0A38911E6AEDAF16 /* NoteSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteSheet.swift; sourceTree = "<group>"; };
 		EEC9E479FE7EB5741F385EAC /* PersistenceUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistenceUITests.swift; sourceTree = "<group>"; };
 		F05D4198353F4FD42382BD86 /* EditorViewController+Tables.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorViewController+Tables.swift"; sourceTree = "<group>"; };
 		F354D24E15ADC3B3A9B409B2 /* LibretillaTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibretillaTextView.swift; sourceTree = "<group>"; };
@@ -257,6 +261,7 @@
 				E64EDB73F09E8A0229A49B81 /* EditorViewController+Insert.swift */,
 				04946CA1A0392C64484121A1 /* EditorViewController+Links.swift */,
 				300FA2B7DDA478AA37F9A71D /* EditorViewController+Margins.swift */,
+				8D32A35C1C5B0C43D7BE22AE /* EditorViewController+Notes.swift */,
 				66C283BB1015590B837D2E5E /* EditorViewController+Paragraph.swift */,
 				7968AE5717917E3B494B4645 /* EditorViewController+Paste.swift */,
 				14857363B1D8D9B1DAC58F34 /* EditorViewController+Pictures.swift */,
@@ -265,6 +270,7 @@
 				BE7C25902D4AA65EA63A5397 /* HeaderFooterSheet.swift */,
 				F354D24E15ADC3B3A9B409B2 /* LibretillaTextView.swift */,
 				AE6AF1E100812946B2FA95EA /* MarginsSheet.swift */,
+				E9D031EC0A38911E6AEDAF16 /* NoteSheet.swift */,
 				41264998A288BC6B190DE697 /* ParagraphSheet.swift */,
 				0BA71DE3FCA81496A95F9048 /* PictureFormatSheet.swift */,
 				D62BC0C3266F80E05A1DF154 /* PictureHandles.swift */,
@@ -473,6 +479,7 @@
 				BE3C0AD166CE1537E680A89A /* EditorViewController+Insert.swift in Sources */,
 				E70125F2083E8D106CF3D2EE /* EditorViewController+Links.swift in Sources */,
 				7AACAB5CA70B42C68CE24855 /* EditorViewController+Margins.swift in Sources */,
+				E664A8B2B63186E1C36DE31F /* EditorViewController+Notes.swift in Sources */,
 				4C1DC4C24DA1E97044B4BC20 /* EditorViewController+Paragraph.swift in Sources */,
 				D98681D0EDD83C5FBDD10DD5 /* EditorViewController+Paste.swift in Sources */,
 				5777B317B5C45194FD887D43 /* EditorViewController+Pictures.swift in Sources */,
@@ -486,6 +493,7 @@
 				28BB6561353EA8ACC674E80E /* MainMenu.swift in Sources */,
 				A7EAE71EBBC3B45A20BD7F52 /* MainToolbar.swift in Sources */,
 				9152D6084F537D20DC9219AE /* MarginsSheet.swift in Sources */,
+				12A470BCC2B6837310C681E8 /* NoteSheet.swift in Sources */,
 				BAE248D0B824C8A7FBAE2768 /* OriginalsStore.swift in Sources */,
 				FBF74DB259EFB5992D7882C8 /* OutlineSidebar.swift in Sources */,
 				07C688A950F72132142DB1FA /* ParagraphSheet.swift in Sources */,
