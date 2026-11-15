@@ -56,15 +56,42 @@ extension EditorViewController {
         return true
     }
 
-    /// Leaves the cell being typed in: its table's changes become one undoable step.
-    func endCellEditing(caretAfterTable: Bool = false) {
+    /// Up and Down arrows onto a table row open the cell under the caret (backlog 15). False if not handled.
+    func moveIntoTable(up: Bool) -> Bool {
+        guard textView.isEditable, cellEditor == nil, let storage = textView.textStorage else { return false }
+        let x = textView.caretRect(at: textView.selectedRange().location)?.midX
+        if up { textView.moveUp(nil) } else { textView.moveDown(nil) }
+        let location = textView.selectedRange().location
+        let row = [location, location - 1].first { at in
+            at >= 0 && at < storage.length
+                && (storage.string as NSString).character(at: at) == 0xFFFC
+                && storage.attribute(.libretillaTableRow, at: at, effectiveRange: nil) != nil
+        }
+        if let row, let frame = pictureFrame(at: row) {
+            // The first line of a row entered from above, the last of one entered from below.
+            let point = NSPoint(
+                x: min(max(x ?? frame.minX, frame.minX + 1), frame.maxX - 1), y: up ? frame.maxY - 1 : frame.minY + 1)
+            beginCellEditing(at: point)
+        }
+        return true
+    }
+
+    /// Leaves the cell being typed in: its table's changes become one undoable step. The caret goes to the table's
+    /// start, after it (`caretAfterTable`), or to the end of the paragraph before it (`caretBeforeTable`).
+    func endCellEditing(caretAfterTable: Bool = false, caretBeforeTable: Bool = false) {
         guard let editor = cellEditor else { return }
         cellEditor = nil
         editor.textView.removeFromSuperview()
         editor.finish()
         if let found = table(at: editor.tableLocation) {
             let caret =
-                caretAfterTable ? min(NSMaxRange(found.range) + 1, textView.string.utf16.count) : found.range.location
+                if caretAfterTable {
+                    min(NSMaxRange(found.range) + 1, textView.string.utf16.count)
+                } else if caretBeforeTable {
+                    max(0, found.range.location - 1)
+                } else {
+                    found.range.location
+                }
             textView.setSelectedRange(NSRange(location: caret, length: 0))
         }
         view.window?.makeFirstResponder(textView)
@@ -90,5 +117,24 @@ extension EditorViewController {
             storage.replaceCharacters(in: whole, with: replacement)
             storage.endEditing()
         }
+    }
+}
+
+extension NSTextView {
+    /// The caret's rectangle at `index`, in view coordinates (TextKit 2; no window needed).
+    func caretRect(at index: Int) -> CGRect? {
+        guard let layout = textLayoutManager, let content = layout.textContentManager,
+            let location = content.location(content.documentRange.location, offsetBy: index)
+        else { return nil }
+        var rect: CGRect?
+        layout.ensureLayout(for: NSTextRange(location: location))
+        layout.enumerateTextSegments(
+            in: NSTextRange(location: location), type: .standard, options: [.rangeNotRequired]
+        ) { _, frame, _, _ in
+            rect = frame
+            return false
+        }
+        let origin = textContainerOrigin
+        return rect?.offsetBy(dx: origin.x, dy: origin.y)
     }
 }

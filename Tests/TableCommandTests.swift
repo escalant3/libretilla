@@ -206,6 +206,44 @@ final class TableCommandTests: XCTestCase {
         XCTAssertGreaterThan(tv.selectedRange().location, firstRow + 12, "the caret after the table")
     }
 
+    func command(_ view: NSTextView, _ selector: Selector) -> Bool {
+        view.delegate?.textView?(view, doCommandBy: selector) ?? false
+    }
+
+    func testArrowsMoveBetweenRowsAndOutOfTheTable() throws {
+        try open("04-tables.docx")
+        let cell = try editCell(1, 2)  // "Green"
+        cell.setSelectedRange(NSRange(location: 2, length: 0))
+        XCTAssertTrue(command(cell, #selector(NSResponder.moveUp(_:))))
+        XCTAssertEqual(editor.cellEditor?.position, .init(row: 0, cell: 2), "the cell above")
+        XCTAssertEqual(editor.cellEditor?.textView.selectedRange().length, 0)
+        XCTAssertTrue(command(cell, #selector(NSResponder.moveDown(_:))))
+        XCTAssertTrue(command(cell, #selector(NSResponder.moveDown(_:))))
+        XCTAssertEqual(editor.cellEditor?.position, .init(row: 2, cell: 2), "two cells down")
+
+        editor.endCellEditing()
+        let top = try editCell(0, 0)
+        XCTAssertTrue(command(top, #selector(NSResponder.moveUp(_:))))
+        XCTAssertNil(editor.cellEditor, "above the first row: out of the table")
+        XCTAssertEqual(tv.selectedRange().location, firstRow - 1, "at the end of the paragraph before it")
+
+        let bottom = try editCell(6, 2)
+        XCTAssertTrue(command(bottom, #selector(NSResponder.moveDown(_:))))
+        XCTAssertNil(editor.cellEditor)
+        XCTAssertGreaterThan(tv.selectedRange().location, firstRow + 12, "below the last row: after the table")
+    }
+
+    func testDownArrowFromTheParagraphAboveEntersTheTable() throws {
+        try open("04-tables.docx")
+        tv.setSelectedRange(NSRange(location: firstRow - 1, length: 0))
+        XCTAssertTrue(command(tv, #selector(NSResponder.moveDown(_:))))
+        XCTAssertEqual(editor.cellEditor?.position.row, 0, "the first row's cell under the caret")
+        editor.endCellEditing()
+        tv.setSelectedRange(NSRange(location: 0, length: 0))
+        XCTAssertTrue(command(tv, #selector(NSResponder.moveUp(_:))))
+        XCTAssertNil(editor.cellEditor, "an ordinary move elsewhere")
+    }
+
     func testAClickInACellStartsTyping() throws {
         try open("04-tables.docx")
         let row = try XCTUnwrap(editor.pictureFrame(at: firstRow + 2))  // "Apples" row

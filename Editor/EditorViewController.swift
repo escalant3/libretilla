@@ -454,6 +454,15 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, @preconc
         onCaretMove?(textView.selectedRange().location)
     }
 
+    /// Up and Down arrows onto a table open the cell under the caret (backlog 15).
+    func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        switch selector {
+        case #selector(NSResponder.moveUp(_:)): moveIntoTable(up: true)
+        case #selector(NSResponder.moveDown(_:)): moveIntoTable(up: false)
+        default: false
+        }
+    }
+
     /// Called when the caret moves, so the outline can select the heading it's under.
     var onCaretMove: ((Int) -> Void)?
 

@@ -176,14 +176,55 @@ final class TableCellEditor: NSObject, NSTextViewDelegate, @preconcurrency NSTex
 
     func textViewDidChangeSelection(_ notification: Notification) { editor?.scheduleSelectionUpdate() }
 
-    /// Tab and Shift-Tab move between cells; Escape leaves the table.
+    /// Tab and Shift-Tab move between cells, Up and Down arrows on the first or last line to the cell above or
+    /// below (or out of the table); Escape leaves the table.
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
         case #selector(NSResponder.insertTab(_:)): move(by: 1)
         case #selector(NSResponder.insertBacktab(_:)): move(by: -1)
+        case #selector(NSResponder.moveUp(_:)): return moveVertically(by: -1)
+        case #selector(NSResponder.moveDown(_:)): return moveVertically(by: 1)
         case #selector(NSResponder.cancelOperation(_:)): editor?.endCellEditing()
         default: return false
         }
+        return true
+    }
+
+    /// From the cell's first (`step` -1) or last (1) line, edits the cell above or below, with the caret near the
+    /// same place across; past the table's edge, leaves it. False (an ordinary move) on other lines.
+    func moveVertically(by step: Int) -> Bool {
+        guard let model, let editor, textView.selectedRange().length == 0 else { return false }
+        let length = (textView.string as NSString).length
+        // The last line is the one before the final paragraph's terminator.
+        let edge = step < 0 ? 0 : max(0, length - 1)
+        // After the final terminator counts as the last line (that line is never shown).
+        let index = min(textView.selectedRange().location, edge == 0 ? max(0, length - 1) : edge)
+        guard let caret = textView.caretRect(at: index),
+            let edgeRect = textView.caretRect(at: edge), abs(caret.midY - edgeRect.midY) < 1
+        else { return false }
+        let x = textView.convert(NSPoint(x: caret.midX, y: 0), to: editor.textView).x
+        let column = model.rows[position.row].cells[position.cell].gridStart
+        var r = position.row + step
+        while model.rows.indices.contains(r) {
+            if let i = model.rows[r].cells.firstIndex(where: {
+                $0.gridStart <= column && column < $0.gridStart + $0.span
+            }),
+                model.canEditInPlace(.init(row: r, cell: i))
+            {
+                switching = true
+                load(.init(row: r, cell: i))
+                textView.window?.makeFirstResponder(textView)
+                let local = textView.convert(NSPoint(x: x, y: 0), from: editor.textView)
+                let y = step > 0 ? 1 : textView.bounds.maxY - 1
+                textView.setSelectedRange(
+                    NSRange(location: textView.characterIndexForInsertion(at: NSPoint(x: local.x, y: y)), length: 0))
+                switching = false
+                return true
+            }
+            // A merged cell's continuation, or a cell that can't be typed into: look further.
+            r += step
+        }
+        editor.endCellEditing(caretAfterTable: step > 0, caretBeforeTable: step < 0)
         return true
     }
 

@@ -56,7 +56,7 @@ tracked there, not here. Numbers are stable references; don't renumber when item
 
 - [x] 15. No typing straight into cells; the sheet edits them. *Done (ADR 0008): a click in a cell opens an editor
       over it; Tab moves between cells, formatting commands work there, and leaving the table is one undo step.
-      Arrow keys don't enter a table, find doesn't search it, and cells with nested tables aren't typed into.*
+      Up and Down arrows move into a table, between its rows and out of it. Find doesn't search it.*
 - [ ] 16. Find, spell check and VoiceOver don't see cell text. *Partly done: each table row's picture is described
       by its cells' text ("Apples, 3, Green"), as chips are by their labels; not yet tried with VoiceOver. Find
       and spell check still don't see it.*
