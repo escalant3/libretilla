@@ -93,4 +93,107 @@ import Testing
             xml.replacingOccurrences(of: "tight wrapping.", with: "square wrapping.")
                 == String(decoding: box.xml, as: UTF8.self))
     }
+
+    /// `doc` with the chips `matching` deleted from its text, as the editor would.
+    func deleting(_ doc: DocxDocument, matching: (OpaqueInline) -> Bool) -> DocxDocument {
+        let bridge = AttributedStringBridge(doc)
+        let text = NSMutableAttributedString(attributedString: bridge.attributedString(for: doc.body))
+        var ranges: [NSRange] = []
+        text.enumerateAttribute(.libretillaOpaque, in: NSRange(location: 0, length: text.length)) { v, r, _ in
+            if let inline = (v as? OpaqueInlineBox)?.inline, matching(inline) { ranges.append(r) }
+        }
+        for r in ranges.reversed() { text.deleteCharacters(in: r) }
+        var out = doc
+        out.body = bridge.body(from: text, base: doc.body).body
+        return out
+    }
+
+    @Test func deletingAReferenceDeletesItsNote() throws {
+        let original = try codec.read(try Corpus.data("10-word-features.docx"))
+        let data = try codec.write(deleting(original) { $0.noteId == "1" || $0.commentId == "0" })
+        #expect(try PackageChecker.problems(data).isEmpty)
+        let package = try OPCPackage(data: data)
+        let footnotes = String(decoding: try #require(package["word/footnotes.xml"]), as: UTF8.self)
+        #expect(!footnotes.contains("This is a footnote."))
+        #expect(footnotes.contains("w:type=\"separator\""), "Word's separators stay")
+        let comments = String(decoding: try #require(package["word/comments.xml"]), as: UTF8.self)
+        #expect(!comments.contains("<w:comment "))
+        let main = String(decoding: try #require(package["word/document.xml"]), as: UTF8.self)
+        #expect(!main.contains("commentRangeStart") && !main.contains("commentRangeEnd"))
+        #expect(main.contains("This sentence has a comment."))
+
+        // Saves start from the document as read: with the reference back, so is the note.
+        let kept = try OPCPackage(data: try codec.write(original))
+        #expect(kept["word/footnotes.xml"] == original.package["word/footnotes.xml"])
+        #expect(kept["word/comments.xml"] == original.package["word/comments.xml"])
+    }
+
+    /// A comment and its reply, with Word's parts about comments.
+    func threadedComments() throws -> DocxDocument {
+        var package = try OPCPackage(data: try Corpus.data("10-word-features.docx"))
+        func edit(_ name: String, _ change: (String) -> String) throws {
+            package.setPart(name, data: Data(change(String(decoding: try #require(package[name]), as: UTF8.self)).utf8))
+        }
+        try edit("word/document.xml") {
+            $0.replacingOccurrences(
+                of: "<w:commentReference w:id=\"0\"/></w:r>",
+                with: "<w:commentReference w:id=\"0\"/></w:r><w:r><w:commentReference w:id=\"1\"/></w:r>")
+        }
+        let w14 = "xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\""
+        try edit("word/comments.xml") {
+            $0.replacingOccurrences(of: "<w:p>", with: "<w:p \(w14) w14:paraId=\"0000000A\">")
+                .replacingOccurrences(
+                    of: "</w:comments>",
+                    with: "<w:comment w:id=\"1\" w:author=\"R\"><w:p \(w14) w14:paraId=\"0000000B\">"
+                        + "<w:r><w:t>Reply.</w:t></w:r></w:p></w:comment></w:comments>")
+        }
+        let types = "application/vnd.openxmlformats-officedocument.wordprocessingml"
+        try package.setRelatedPart(
+            of: "word/document.xml", type: "http://schemas.microsoft.com/office/2011/relationships/commentsExtended",
+            contentType: "\(types).commentsExtended+xml", defaultName: "commentsExtended.xml",
+            data: Data(
+                ("<w15:commentsEx xmlns:w15=\"urn:w15\"><w15:commentEx w15:paraId=\"0000000A\"/>"
+                    + "<w15:commentEx w15:paraId=\"0000000B\" w15:paraIdParent=\"0000000A\"/></w15:commentsEx>").utf8))
+        try package.setRelatedPart(
+            of: "word/document.xml", type: "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds",
+            contentType: "\(types).commentsIds+xml", defaultName: "commentsIds.xml",
+            data: Data(
+                ("<w16cid:commentsIds xmlns:w16cid=\"urn:cid\"><w16cid:commentId w16cid:paraId=\"0000000A\" "
+                    + "w16cid:durableId=\"1A\"/><w16cid:commentId w16cid:paraId=\"0000000B\" w16cid:durableId=\"1B\"/>"
+                    + "</w16cid:commentsIds>").utf8))
+        try package.setRelatedPart(
+            of: "word/document.xml",
+            type: "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible",
+            contentType: "\(types).commentsExtensible+xml", defaultName: "commentsExtensible.xml",
+            data: Data(
+                ("<w16cex:commentsExtensible xmlns:w16cex=\"urn:cex\"><w16cex:commentExtensible w16cex:durableId=\"1A\"/>"
+                    + "<w16cex:commentExtensible w16cex:durableId=\"1B\"/></w16cex:commentsExtensible>").utf8))
+        return try codec.read(try package.serialized())
+    }
+
+    @Test func deletingAReplyLeavesItsThread() throws {
+        let data = try codec.write(deleting(try threadedComments()) { $0.commentId == "1" })
+        #expect(try PackageChecker.problems(data).isEmpty)
+        let package = try OPCPackage(data: data)
+        func part(_ name: String) throws -> String {
+            String(decoding: try #require(package["word/\(name).xml"]), as: UTF8.self)
+        }
+        #expect(try !part("comments").contains("Reply."))
+        #expect(try part("comments").contains("Please double-check"))
+        #expect(try !part("commentsExtended").contains("0000000B"))
+        #expect(try part("commentsExtended").contains("0000000A"))
+        #expect(try !part("commentsIds").contains("0000000B"))
+        #expect(try !part("commentsExtensible").contains("1B"))
+        #expect(try part("commentsExtensible").contains("1A"))
+        #expect(try part("document").contains("commentRangeStart"), "the first comment keeps its range")
+    }
+
+    @Test func aCommentWithARemainingReplyStays() throws {
+        let doc = try threadedComments()
+        let package = try OPCPackage(data: try codec.write(deleting(doc) { $0.commentId == "0" }))
+        #expect(package["word/comments.xml"] == doc.package["word/comments.xml"])
+        #expect(package["word/commentsExtended.xml"] == doc.package["word/commentsExtended.xml"])
+        let main = String(decoding: try #require(package["word/document.xml"]), as: UTF8.self)
+        #expect(main.contains("commentRangeStart"), "still the comment's range")
+    }
 }

@@ -71,6 +71,8 @@ public struct OOXMLCodec: DocxCodec {
             document.headersFooters, body: &body, package: &package, main: document.mainPartName)
         package.setPart(document.mainPartName, data: body.serialized())
         Self.writeNotes(document.notes, package: &package)
+        Self.removeDeletedNotes(
+            original: document.package[document.mainPartName], package: &package, main: document.mainPartName)
         if let xml = document.styles.stylesXML {
             try package.setRelatedPart(
                 of: document.mainPartName, type: Self.stylesType, contentType: Self.stylesContentType,
