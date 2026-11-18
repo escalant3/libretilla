@@ -368,7 +368,7 @@ public struct OpaqueInline: Sendable {
         return label == "Footnote" ? .footnote : label == "Endnote" ? .endnote : nil
     }
 
-    public enum NoteKind: Sendable { case footnote, endnote }
+    public enum NoteKind: Sendable { case footnote, endnote, comment }
 
     static func objectLabel(_ e: RawXML.Element) -> String? {
         if !e.descendants(named: "w:txbxContent").isEmpty { return "Text box" }

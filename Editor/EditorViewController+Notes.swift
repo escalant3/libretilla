@@ -1,16 +1,17 @@
 import AppKit
 import LibretillaDocx
 
-/// Editing footnotes and endnotes (backlog 24): double-click a note's number.
+/// Editing footnotes, endnotes and comments (backlog 24): double-click a note's number or a comment's chip.
 extension EditorViewController {
     /// The note whose reference is the character at `index`, if any.
     func noteReference(at index: Int) -> (kind: OpaqueInline.NoteKind, id: String)? {
         guard let storage = textView.textStorage, index >= 0, index < storage.length,
             let inline = (storage.attribute(.libretillaOpaque, at: index, effectiveRange: nil) as? OpaqueInlineBox)?
                 .inline,
-            let kind = inline.noteReference, let id = inline.noteId
+            let reference = inline.commentId.map({ (OpaqueInline.NoteKind.comment, $0) })
+                ?? inline.noteReference.flatMap({ kind in inline.noteId.map { (kind, $0) } })
         else { return nil }
-        return (kind, id)
+        return reference
     }
 
     /// Opens the sheet editing the note referenced at `index`. False if there's none, or it can't be read.
@@ -19,7 +20,12 @@ extension EditorViewController {
         guard textView.isEditable, let document, let window = view.window, let (kind, id) = noteReference(at: index),
             let story = document.notes.story(kind, id: id)
         else { return false }
-        let title = kind == .footnote ? String(localized: "Footnote") : String(localized: "Endnote")
+        let title =
+            switch kind {
+            case .footnote: String(localized: "Footnote")
+            case .endnote: String(localized: "Endnote")
+            case .comment: String(localized: "Comment")
+            }
         let sheet = NoteSheet(story: story, title: title, bridge: bridge)
         sheet.onDone = { [weak document] note in document?.setNote(note, kind, id: id) }
         noteEditor = sheet

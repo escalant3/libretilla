@@ -36,6 +36,37 @@ import Testing
         #expect(after.replacingOccurrences(of: "Note three.", with: "Footnote 3.") == before, "only that text changed")
     }
 
+    @Test func anEditedCommentKeepsItsAuthorAndDate() throws {
+        let original = try codec.read(try Corpus.data("10-word-features.docx"))
+        let reference = try #require(
+            original.body.blocks.lazy.compactMap { block -> OpaqueInline? in
+                guard case .paragraph(let p) = block else { return nil }
+                return p.inlines.lazy.compactMap {
+                    if case .opaque(let o) = $0, o.commentId != nil { o } else { nil }
+                }
+                .first
+            }.first)
+        #expect(reference.commentId == "0")
+        #expect(reference.noteReference == nil, "printing doesn't number comments")
+
+        var doc = original
+        let story = try #require(doc.notes.story(.comment, id: "0"))
+        #expect(story.body.plainText.contains("Please double-check this sentence."))
+        let bridge = AttributedStringBridge(doc).forStory(story)
+        let text = NSMutableAttributedString(attributedString: bridge.attributedString(for: story.body))
+        text.replaceCharacters(in: (text.string as NSString).range(of: "double-check"), with: "rewrite")
+        var edited = story
+        edited.body = bridge.body(from: text, base: story.body).body
+        doc.notes.setStory(edited, .comment, id: "0")
+
+        let data = try codec.write(doc)
+        #expect(try PackageChecker.problems(data).isEmpty)
+        #expect(try codec.read(data).notes.story(.comment, id: "0")?.body.plainText.contains("Please rewrite") == true)
+        let before = String(decoding: try #require(original.package["word/comments.xml"]), as: UTF8.self)
+        let after = String(decoding: try #require(try OPCPackage(data: data)["word/comments.xml"]), as: UTF8.self)
+        #expect(after.replacingOccurrences(of: "Please rewrite", with: "Please double-check") == before)
+    }
+
     @Test func aTextBoxsTextIsEditedInEachCopy() throws {
         let doc = try codec.read(try Corpus.data("10-word-features.docx"))
         let box = try #require(
