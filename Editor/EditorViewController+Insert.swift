@@ -21,4 +21,25 @@ extension EditorViewController {
         undo?.endUndoGrouping()
         textView.breakUndoCoalescing()
     }
+
+    /// Insert ▸ Footnote: a new note referenced after the selection, opened to be written.
+    @objc func insertFootnote(_ sender: Any?) { insertNote(.footnote) }
+
+    /// Insert ▸ Endnote.
+    @objc func insertEndnote(_ sender: Any?) { insertNote(.endnote) }
+
+    private func insertNote(_ kind: OpaqueInline.NoteKind) {
+        guard textView.isEditable, view.window?.firstResponder === textView, let document,
+            let inline = document.addNote(kind)
+        else { return NSSound.beep() }
+        let at = NSMaxRange(textView.selectedRange())
+        textView.breakUndoCoalescing()
+        textView.insertText(
+            AttributedStringBridge.noteReference(inline, typingAttributes: textView.typingAttributes),
+            replacementRange: NSRange(location: at, length: 0))
+        textView.undoManager?.setActionName(
+            kind == .footnote ? String(localized: "Footnote") : String(localized: "Endnote"))
+        textView.breakUndoCoalescing()
+        openNoteEditor(at: at)
+    }
 }

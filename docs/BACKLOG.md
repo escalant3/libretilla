@@ -115,7 +115,8 @@ tracked there, not here. Numbers are stable references; don't renumber when item
       (undoable; a save rewrites only that note), double-clicking a comment's chip edits its text the same way (its
       author and date keep their bytes), and double-clicking a text box edits its text (in the drawing and its VML
       copy). Deleting a note's number or a comment's chip deletes the note or comment when saving (a comment that still has
-      replies stays, for its thread). Notes and comments can't be added yet; equations stay chips.*
+      replies stays, for its thread). Insert ▸ Footnote and Endnote add notes (not tried by hand). Comments can't be added yet;
+      equations stay chips.*
 
 ## Print and PDF
 

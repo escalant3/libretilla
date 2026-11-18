@@ -70,7 +70,7 @@ public struct OOXMLCodec: DocxCodec {
         try Self.writeHeadersFooters(
             document.headersFooters, body: &body, package: &package, main: document.mainPartName)
         package.setPart(document.mainPartName, data: body.serialized())
-        Self.writeNotes(document.notes, package: &package)
+        try Self.writeNotes(document.notes, package: &package, main: document.mainPartName)
         Self.removeDeletedNotes(
             original: document.package[document.mainPartName], package: &package, main: document.mainPartName)
         if let xml = document.styles.stylesXML {

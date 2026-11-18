@@ -196,4 +196,63 @@ import Testing
         let main = String(decoding: try #require(package["word/document.xml"]), as: UTF8.self)
         #expect(main.contains("commentRangeStart"), "still the comment's range")
     }
+
+    /// `doc` with a new note of `kind` referenced at the start of its text, holding `words`.
+    func adding(_ kind: OpaqueInline.NoteKind, _ words: String, to doc: DocxDocument) throws -> DocxDocument {
+        var out = doc
+        let added = out.addNote(kind)
+        let reference = try #require(added)
+        let id = try #require(reference.noteId)
+        let story = try #require(out.notes.story(kind, id: id))
+        let storyBridge = AttributedStringBridge(out).forStory(story)
+        let note = NSMutableAttributedString(attributedString: storyBridge.attributedString(for: story.body))
+        note.replaceCharacters(in: NSRange(location: note.length - 1, length: 0), with: words)
+        var edited = story
+        edited.body = storyBridge.body(from: note, base: story.body).body
+        out.notes.setStory(edited, kind, id: id)
+        let bridge = AttributedStringBridge(out)
+        let text = NSMutableAttributedString(attributedString: bridge.attributedString(for: out.body))
+        let attrs = text.attributes(at: 0, effectiveRange: nil)
+        text.insert(AttributedStringBridge.noteReference(reference, typingAttributes: attrs), at: 0)
+        out.body = bridge.body(from: text, base: out.body).body
+        return out
+    }
+
+    @Test func aNewNoteTakesTheNextId() throws {
+        let original = try codec.read(try Corpus.data("19-notes.docx"))
+        let highest = original.notes.footnotes.keys.compactMap(Int.init).max() ?? 0
+        let data = try codec.write(try adding(.footnote, "A new note.", to: original))
+        #expect(try PackageChecker.problems(data).isEmpty)
+        let back = try codec.read(data)
+        let id = String(highest + 1)
+        #expect(back.notes.story(.footnote, id: id)?.body.plainText.contains("A new note.") == true)
+        let main = String(decoding: try #require(try OPCPackage(data: data)["word/document.xml"]), as: UTF8.self)
+        #expect(main.contains("<w:footnoteReference w:id=\"\(id)\"/>"))
+        let before = String(decoding: try #require(original.package["word/footnotes.xml"]), as: UTF8.self)
+        let after = String(decoding: try #require(try OPCPackage(data: data)["word/footnotes.xml"]), as: UTF8.self)
+        let end = try #require(before.range(of: "</w:footnotes>")).lowerBound
+        #expect(after.hasPrefix(before[..<end]), "the notes already there keep their bytes")
+    }
+
+    @Test func aDocumentWithoutNotesGetsTheirPart() throws {
+        let blank = Corpus.root.appendingPathComponent("Resources/Blank.docx")
+        let original = try codec.read(try Data(contentsOf: blank))
+        #expect(original.package["word/endnotes.xml"] == nil)
+        let data = try codec.write(try adding(.endnote, "The end.", to: original))
+        #expect(try PackageChecker.problems(data).isEmpty)
+        let package = try OPCPackage(data: data)
+        let part = String(decoding: try #require(package["word/endnotes.xml"]), as: UTF8.self)
+        #expect(part.contains("w:type=\"separator\"") && part.contains("w:type=\"continuationSeparator\""))
+        let types = String(decoding: try #require(package["[Content_Types].xml"]), as: UTF8.self)
+        #expect(types.contains("wordprocessingml.endnotes+xml"))
+        let back = try codec.read(data)
+        #expect(back.notes.story(.endnote, id: "1")?.body.plainText.contains("The end.") == true)
+    }
+
+    @Test func aNewNoteWithoutItsReferenceIsNotSaved() throws {
+        let blank = Corpus.root.appendingPathComponent("Resources/Blank.docx")
+        var doc = try codec.read(try Data(contentsOf: blank))
+        #expect(doc.addNote(.footnote) != nil)  // the reference was undone: it never reached the text
+        #expect(try OPCPackage(data: try codec.write(doc))["word/footnotes.xml"] == nil)
+    }
 }

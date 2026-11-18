@@ -122,6 +122,21 @@ extension AttributedStringBridge {
         return EditablePicture(range: range, format: ref.format, source: source, inline: inline)
     }
 
+    /// A new footnote or endnote reference as text to insert, in the formatting of the text around it.
+    public static func noteReference(
+        _ inline: OpaqueInline, typingAttributes: [NSAttributedString.Key: Any]
+    ) -> NSAttributedString {
+        var attrs = typingAttributes
+        for key in [NSAttributedString.Key.libretillaRun, .libretillaHyperlink, .libretillaContentControl, .link] {
+            attrs[key] = nil
+        }
+        attrs[.libretillaOpaque] = OpaqueInlineBox(inline)
+        if case .object(let label) = inline.display {
+            attrs[.attachment] = placeholderAttachment(label, font: attrs[.font] as? NSFont)
+        }
+        return NSAttributedString(string: "\u{FFFC}", attributes: attrs)
+    }
+
     /// The attributes that show `picture` as `format` and save it so (`.attachment` and `.libretillaOpaque`),
     /// or nil if its drawing can't take the format.
     public func attributes(for picture: EditablePicture, format: PictureFormat) -> [NSAttributedString.Key: Any]? {

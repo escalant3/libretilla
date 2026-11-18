@@ -352,6 +352,14 @@ final class LibretillaDocument: NSDocument {
         undoManager?.setActionName(actionName)
     }
 
+    /// Adds an empty note and returns its reference for the text. Only a note the text refers to is saved, so undoing
+    /// the reference is enough to undo this.
+    func addNote(_ kind: OpaqueInline.NoteKind) -> OpaqueInline? {
+        guard var doc = base, let reference = doc.addNote(kind) else { return nil }
+        base = doc
+        return reference
+    }
+
     /// Printer choice, scaling and other settings from the last Page Setup or Print sheet.
     private var printSettings = NSPrintInfo.shared.copy() as! NSPrintInfo
 

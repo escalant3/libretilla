@@ -178,6 +178,9 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Link…"), #selector(EditorViewController.editLink(_:)), "k"))
         menu.addItem(
             item(String(localized: "Page Break"), #selector(EditorViewController.insertDocumentPageBreak(_:)), "\r"))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Footnote"), #selector(EditorViewController.insertFootnote(_:))))
+        menu.addItem(item(String(localized: "Endnote"), #selector(EditorViewController.insertEndnote(_:))))
         return menu
     }
 
