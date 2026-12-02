@@ -171,6 +171,14 @@ tracked there, not here. Numbers are stable references; don't renumber when item
       bar), where the audit measures text contrast lower; it passes on the built-in Retina display. UI tests now put
       their windows on the built-in display whichever display has the menu bar (`-LibretillaUITestScreen`; set
       `TEST_RUNNER_LIBRETILLA_UI_TEST_SCREEN` to a display's name, or `main`, to choose another).*
+- [x] 45. An edit made just after a save started could be lost: `save(to:…)` took the snapshot, but AppKit notes
+      which changes the save covers later (`changeCountToken(for:)`, after `save` has returned), so a change in between
+      counted as saved without being in the file. *Done: the snapshot is taken in `changeCountToken(for:)`, with a
+      test. Not checked by hand in the running app.*
+- [x] 46. `duplicate()` (File ▸ Duplicate) writes without going through `save(to:…)`, so it failed ("The file couldn't be
+      saved") in a document not saved since it was opened, and copied the last save's text, without later edits, in one
+      that was. *Done: on the main thread `write(to:ofType:)` takes the document as it is now, with a test. Not checked
+      by hand in the running app.*
 
 ## Suggested starting points
 

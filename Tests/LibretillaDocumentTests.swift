@@ -52,6 +52,55 @@ final class LibretillaDocumentTests: XCTestCase {
         XCTAssertFalse(doc.hasUnautosavedChanges)
     }
 
+    /// Types at the start of the text as one counted change (see above: a unit test has no events).
+    private func type(_ text: String, in doc: LibretillaDocument) throws {
+        let tv = try XCTUnwrap(doc.editor?.textView)
+        tv.breakUndoCoalescing()
+        tv.insertText(text, replacementRange: NSRange(location: 0, length: 0))
+        doc.updateChangeCount(.changeDone)
+    }
+
+    private func savedText(_ url: URL) throws -> String {
+        try OOXMLCodec().read(Data(contentsOf: url)).body.plainText
+    }
+
+    /// `save` returns before AppKit notes which changes the save covers. A change made in between counts as saved, so
+    /// it must be in the file (backlog 45).
+    func testAnEditMadeJustAfterASaveStartsIsntLost() throws {
+        LibretillaDocument.suppressesScheduledAutosaveForTesting = true
+        defer { LibretillaDocument.suppressesScheduledAutosaveForTesting = false }
+        let (doc, url, _) = try openDocument("08-spanish.docx")
+        try type("Uno. ", in: doc)
+        let done = expectation(description: "saved")
+        doc.save(to: url, ofType: LibretillaDocument.docxType, for: .saveOperation) { error in
+            XCTAssertNil(error)
+            done.fulfill()
+        }
+        try type("Dos. ", in: doc)
+        wait(for: [done], timeout: 10)
+        let saved = try savedText(url)
+        XCTAssertTrue(
+            doc.hasUnautosavedChanges || saved.hasPrefix("Dos. Uno. "),
+            "the document says it's saved, but the file starts with \(saved.prefix(12))")
+        doc.close()
+    }
+
+    /// File ▸ Duplicate writes the document without going through `save` (backlog 46).
+    func testDuplicatingCopiesTheTextAsItIsNow() throws {
+        let (doc, url, _) = try openDocument("08-spanish.docx")
+        let unsaved = try XCTUnwrap(try doc.duplicate() as? LibretillaDocument)
+        XCTAssertTrue(try XCTUnwrap(unsaved.editor?.textView.string).hasPrefix("Libretilla de español"))
+        unsaved.close()
+
+        try type("Uno. ", in: doc)
+        try save(doc, to: url, .saveOperation)
+        try type("Dos. ", in: doc)
+        let copy = try XCTUnwrap(try doc.duplicate() as? LibretillaDocument)
+        XCTAssertTrue(try XCTUnwrap(copy.editor?.textView.string).hasPrefix("Dos. Uno. "))
+        copy.close()
+        doc.close()
+    }
+
     func testAutosavesInPlace() {
         XCTAssertTrue(LibretillaDocument.autosavesInPlace)
     }

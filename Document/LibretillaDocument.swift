@@ -115,9 +115,6 @@ final class LibretillaDocument: NSDocument {
         to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
         completionHandler: @escaping (Error?) -> Void
     ) {
-        let text = editor?.textSnapshot() ?? initialText
-        let base = self.base ?? Self.emptyDocument
-        snapshot.withLock { $0 = Snapshot(base: base, text: text) }
         keepOriginalIfNeeded(writingTo: url, operation: saveOperation)
         saveState = .saving
         super.save(to: url, ofType: typeName, for: saveOperation) { [weak self] error in
@@ -136,10 +133,26 @@ final class LibretillaDocument: NSDocument {
         }
     }
 
+    /// The document as it is now.
+    private func currentSnapshot() -> Snapshot {
+        Snapshot(base: base ?? Self.emptyDocument, text: editor?.textSnapshot() ?? initialText)
+    }
+
+    /// AppKit notes here which changes a save covers, on the main thread and just before it writes. The snapshot is
+    /// taken at the same moment: `save` returns before this, so a change made in between would count as saved without
+    /// being in the file (backlog 45).
+    override func changeCountToken(for saveOperation: NSDocument.SaveOperationType) -> Any {
+        let current = currentSnapshot()
+        snapshot.withLock { $0 = current }
+        return super.changeCountToken(for: saveOperation)
+    }
+
+    /// Saves write the snapshot on a background thread. Duplicate also comes here, on the main thread and without a
+    /// save, so it takes the document as it is now: a snapshot would be missing or out of date (backlog 46).
     override nonisolated func write(to url: URL, ofType typeName: String) throws {
-        guard let snap = snapshot.withLock({ $0 }) else {
-            throw CocoaError(.fileWriteUnknown)
-        }
+        let snap: Snapshot? =
+            Thread.isMainThread ? MainActor.assumeIsolated { currentSnapshot() } : snapshot.withLock { $0 }
+        guard let snap else { throw CocoaError(.fileWriteUnknown) }
         unblockUserInteraction()
         let result = AttributedStringBridge(snap.base).body(from: snap.text, base: snap.base.body)
         for notice in result.notices { Self.log.notice("\(notice)") }
